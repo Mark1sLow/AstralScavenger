@@ -1,0 +1,5 @@
+{
+  "name": "Astral Scavenger",
+  "description": "2D space arcade scavenger game ported from Windows Forms to HTML5 Canvas. Pilot your ship, collect metal, gold, and diamonds, manage fuel, and dodge meteors across 15 levels.",
+  "requestFramePermissions": []
+}
