@@ -3,11 +3,21 @@ export enum PlayerColor {
   Red = 1,
   Green = 2,
   Orange = 3,
+  Purple = 4,
+  Cyan = 5,
+  Yellow = 6,
+  Pink = 7,
+  Lime = 8,
+  Indigo = 9,
+  Crimson = 10,
+  Black = 11,
 }
 
 export enum ShipType {
   Cargo = 0,
   Transport = 1,
+  Interceptor = 2,
+  Harvester = 3,
 }
 
 export enum GameDifficulty {
@@ -51,6 +61,11 @@ export enum BackgroundStyle {
   MultiSpace = 2,
   PixelSpace = 3,
   Nebula = 4,
+  EmeraldRift = 5,
+  SolarAmber = 6,
+  CrimsonVeil = 7,
+  ArcticAurora = 8,
+  ObsidianRing = 9,
 }
 
 export enum DebrisType {
@@ -83,6 +98,9 @@ export interface Debris {
   isStatic: boolean;
   type: DebrisType;
   hitbox: Rect;
+  angle: number;
+  spinSpeed: number;
+  pulsePhase: number;
 }
 
 export interface Player {
@@ -94,6 +112,38 @@ export interface Player {
   targetRotation: number;
   rotationSpeed: number;
   hitbox: Rect;
+  isMoving: boolean;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  alpha: number;
+}
+
+export interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface Star {
+  x: number;
+  y: number;
+  size: number;
+  speed: number;
+  alpha: number;
+  twinklePhase: number;
 }
 
 export interface GameState {
@@ -115,6 +165,7 @@ export interface GameState {
   timeLeft: number;
   isGameOver: boolean;
   isLevelComplete: boolean;
+  gameOverReason: 'fuel' | 'hull' | 'hazard' | null;
 
   currentScreen: GameScreen;
 
@@ -123,12 +174,111 @@ export interface GameState {
   activeStaticHazards: Debris[];
 
   levelDifficulties: Record<GameLevel, GameDifficulty>;
+  globalDifficulty: GameDifficulty;
   selectedBackground: BackgroundStyle;
 
   elapsedTime: number;
   lastStaticSpawnTime: number;
   totalResourcesCollected: number;
-  exitNoticeTimer: number;
+
+  // Juice & FX
+  particles: Particle[];
+  floatingTexts: FloatingText[];
+  stars: Star[];
+  shakeTimer: number;
+  shakeIntensity: number;
+  damageFlashTimer: number;
+  invulnerableTimer: number;
+  visualTime: number;
+
+  // Tutorial state
+  tutorialIntroStep: 'none' | 'debris' | 'controls';
+  tutorialStage: number;
+  tutorialMoveProgress: number;
+  tutorialStage2Resources: number;
+  tutorialStage3Fuel: number;
+  tutorialStage4Diamond: number;
+
+  // Ship module malfunctions & repairs
+  introAlert: 'none' | 'controls' | 'lighting' | 'both';
+  controlsDamaged: boolean;
+  lightingDamaged: boolean;
+  controlsRepairProgress: number;
+  controlsRepairRequired: number;
+  lightingRepairProgress: number;
+  lightingRepairRequired: number;
+  survivalNextBreakdownTime: number;
+  moduleNoticeText: string;
+  moduleNoticeKind: 'none' | 'warning' | 'repaired';
+  moduleNoticeTimer: number;
+  language: 'ru' | 'en';
+
+  // Game & Interface toggles
+  screenShake: boolean;
+  particlesEnabled: boolean;
+  floatingTextEnabled: boolean;
+}
+
+export interface KeyBindings {
+  up: string;
+  down: string;
+  left: string;
+  right: string;
+  pause: string;
+  restart: string;
+}
+
+export const DEFAULT_KEY_BINDINGS: KeyBindings = {
+  up: 'KeyW',
+  down: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  pause: 'Escape',
+  restart: 'KeyR',
+};
+
+export function isLevelUnlocked(level: GameLevel, completedLevels: GameLevel[]): boolean {
+  if (level === GameLevel.Tutorial || level === GameLevel.Survival) {
+    return true;
+  }
+  const previousLevel = (level - 1) as GameLevel;
+  return completedLevels.includes(previousLevel);
+}
+
+export function formatKeyCode(code: string): string {
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  switch (code) {
+    case 'ArrowUp':
+      return '↑';
+    case 'ArrowDown':
+      return '↓';
+    case 'ArrowLeft':
+      return '←';
+    case 'ArrowRight':
+      return '→';
+    case 'Escape':
+      return 'ESC';
+    case 'Space':
+      return 'SPACE';
+    case 'Enter':
+      return 'ENTER';
+    case 'ShiftLeft':
+    case 'ShiftRight':
+      return 'SHIFT';
+    case 'ControlLeft':
+    case 'ControlRight':
+      return 'CTRL';
+    case 'AltLeft':
+    case 'AltRight':
+      return 'ALT';
+    case 'Tab':
+      return 'TAB';
+    case 'Backspace':
+      return 'BKSP';
+    default:
+      return code.toUpperCase();
+  }
 }
 
 export function rectsIntersect(a: Rect, b: Rect): boolean {
@@ -140,30 +290,22 @@ export function rectsIntersect(a: Rect, b: Rect): boolean {
   );
 }
 
-export function rectContains(r: Rect, p: Point): boolean {
-  return (
-    p.x >= r.x &&
-    p.x < r.x + r.width &&
-    p.y >= r.y &&
-    p.y < r.y + r.height
-  );
-}
-
 export function createPlayer(): Player {
   return {
     position: { x: 400, y: 300 },
-    speed: 7,
+    speed: 5,
     health: 3,
     size: 45,
     currentRotation: 0,
     targetRotation: 0,
     rotationSpeed: 0.2,
     hitbox: { x: 0, y: 0, width: 45, height: 45 },
+    isMoving: false,
   };
 }
 
 export function updatePlayerHitbox(player: Player): void {
-  const hitboxSize = Math.trunc(player.size * 0.8);
+  const hitboxSize = Math.trunc(player.size * 0.78);
   const offset = Math.trunc((player.size - hitboxSize) / 2);
   player.hitbox = {
     x: player.position.x + offset,
@@ -175,22 +317,31 @@ export function updatePlayerHitbox(player: Player): void {
 
 export function createDebris(partial: Partial<Debris> & { position: Point }): Debris {
   const size = partial.size ?? 30;
+  const isCollectible = partial.isCollectible ?? true;
+  const isStatic = partial.isStatic ?? false;
   const d: Debris = {
     position: partial.position,
     velocity: partial.velocity ?? { x: 0, y: 0 },
     size,
-    isCollectible: partial.isCollectible ?? true,
+    isCollectible,
     isActive: partial.isActive ?? true,
-    isStatic: partial.isStatic ?? false,
+    isStatic,
     type: partial.type ?? DebrisType.Standard,
     hitbox: { x: 0, y: 0, width: size, height: size },
+    angle: Math.random() * Math.PI * 2,
+    spinSpeed: isStatic
+      ? (Math.random() - 0.5) * 0.008
+      : isCollectible
+      ? (Math.random() - 0.5) * 0.04
+      : (Math.random() - 0.5) * 0.06,
+    pulsePhase: Math.random() * Math.PI * 2,
   };
   updateDebrisHitbox(d);
   return d;
 }
 
 export function updateDebrisHitbox(debris: Debris): void {
-  const hitboxSize = Math.trunc(debris.size * 0.8);
+  const hitboxSize = Math.trunc(debris.size * 0.78);
   const offset = Math.trunc((debris.size - hitboxSize) / 2);
   debris.hitbox = {
     x: debris.position.x + offset,
@@ -200,7 +351,23 @@ export function updateDebrisHitbox(debris: Debris): void {
   };
 }
 
-export function createInitialGameState(): GameState {
+export function createStarfield(width: number, height: number, count = 90): Star[] {
+  const stars: Star[] = [];
+  for (let i = 0; i < count; i++) {
+    const layer = Math.random();
+    stars.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      size: layer < 0.7 ? 1.2 : layer < 0.92 ? 2.0 : 2.8,
+      speed: layer < 0.7 ? 0.25 : layer < 0.92 ? 0.6 : 1.15,
+      alpha: 0.25 + layer * 0.65,
+      twinklePhase: Math.random() * Math.PI * 2,
+    });
+  }
+  return stars;
+}
+
+export function createInitialGameState(width = 1280, height = 720): GameState {
   return {
     debris: [],
     player: createPlayer(),
@@ -217,6 +384,7 @@ export function createInitialGameState(): GameState {
     timeLeft: 90,
     isGameOver: false,
     isLevelComplete: false,
+    gameOverReason: null,
     currentScreen: GameScreen.Menu,
     selectedColor: PlayerColor.Blue,
     selectedShipType: ShipType.Cargo,
@@ -238,11 +406,40 @@ export function createInitialGameState(): GameState {
       [GameLevel.RichHuntPlusChaos]: GameDifficulty.Normal,
       [GameLevel.Survival]: GameDifficulty.Normal,
     },
+    globalDifficulty: GameDifficulty.Normal,
     selectedBackground: BackgroundStyle.Default,
     elapsedTime: 0,
     lastStaticSpawnTime: 0,
     totalResourcesCollected: 0,
-    exitNoticeTimer: 0,
+    particles: [],
+    floatingTexts: [],
+    stars: createStarfield(width, height, 95),
+    shakeTimer: 0,
+    shakeIntensity: 0,
+    damageFlashTimer: 0,
+    invulnerableTimer: 0,
+    visualTime: 0,
+    tutorialIntroStep: 'none',
+    tutorialStage: 1,
+    tutorialMoveProgress: 0,
+    tutorialStage2Resources: 0,
+    tutorialStage3Fuel: 0,
+    tutorialStage4Diamond: 0,
+    introAlert: 'none',
+    controlsDamaged: false,
+    lightingDamaged: false,
+    controlsRepairProgress: 0,
+    controlsRepairRequired: 0,
+    lightingRepairProgress: 0,
+    lightingRepairRequired: 0,
+    survivalNextBreakdownTime: 20,
+    moduleNoticeText: '',
+    moduleNoticeKind: 'none',
+    moduleNoticeTimer: 0,
+    language: 'ru',
+    screenShake: true,
+    particlesEnabled: true,
+    floatingTextEnabled: true,
   };
 }
 
@@ -260,3 +457,34 @@ export function getMaxHealthForDifficulty(difficulty: GameDifficulty): number {
       return 3;
   }
 }
+
+export function getShipSpeed(type: ShipType): number {
+  switch (type) {
+    case ShipType.Cargo:
+      return 5;
+    case ShipType.Transport:
+      return 7;
+    case ShipType.Interceptor:
+      return 9;
+    case ShipType.Harvester:
+      return 4;
+    default:
+      return 5;
+  }
+}
+
+export function getShipSpritePrefix(type: ShipType): string {
+  switch (type) {
+    case ShipType.Cargo:
+      return 'playerShip1';
+    case ShipType.Transport:
+      return 'playerShip2';
+    case ShipType.Interceptor:
+      return 'playerShip3';
+    case ShipType.Harvester:
+      return 'playerShip4';
+    default:
+      return 'playerShip1';
+  }
+}
+

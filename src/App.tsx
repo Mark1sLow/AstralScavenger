@@ -1,8 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GameHud, HudSnapshot } from './components/GameHud';
+import { CustomizationTab, MenuOverlays, RunSummary } from './components/MenuOverlays';
 import { createGameAssets } from './game/assets';
 import { GameController } from './game/gameController';
 import { Renderer } from './game/renderer';
-import { GameScreen, Point, rectContains } from './game/types';
+import { Language } from './game/i18n';
+import { soundEngine } from './game/sound';
+import { loadProgress, recordLevelResult, saveProgress, SavedProgress } from './game/storage';
+import {
+  BackgroundStyle,
+  DEFAULT_KEY_BINDINGS,
+  GameDifficulty,
+  GameLevel,
+  GameScreen,
+  KeyBindings,
+  PlayerColor,
+  Point,
+  ShipType,
+} from './game/types';
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -10,7 +25,130 @@ const FIXED_STEP_MS = 1000 / 60;
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [isHoveringInteractive, setIsHoveringInteractive] = useState(false);
+  const controllerRef = useRef<GameController | null>(null);
+
+  const [progress, setProgress] = useState<SavedProgress>(() => {
+    const loaded = loadProgress();
+    soundEngine.setConfig({
+      masterSound: loaded.masterSound,
+      uiSound: loaded.uiSound,
+      fxSound: loaded.fxSound,
+    });
+    return loaded;
+  });
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
+  const [screen, setScreen] = useState<GameScreen>(GameScreen.Menu);
+  const [customTab, setCustomTab] = useState<CustomizationTab>('hangar');
+  const [language, setLanguage] = useState<Language>(progress.language);
+  const [difficulty, setDifficulty] = useState<GameDifficulty>(progress.difficulty);
+  const [shipType, setShipType] = useState<ShipType>(progress.selectedShipType);
+  const [playerColor, setPlayerColor] = useState<PlayerColor>(progress.selectedColor);
+  const [backgroundStyle, setBackgroundStyle] = useState<BackgroundStyle>(
+    progress.selectedBackground
+  );
+  const [rebindingAction, setRebindingAction] = useState<keyof KeyBindings | null>(null);
+  const rebindingRef = useRef<keyof KeyBindings | null>(null);
+  rebindingRef.current = rebindingAction;
+
+  const [hud, setHud] = useState<HudSnapshot>({
+    level: GameLevel.Tutorial,
+    score: 0,
+    resourceScore: 0,
+    requiredScore: 100,
+    usesResourceGoals: false,
+    collectedMetal: 0,
+    requiredMetal: 0,
+    collectedGold: 0,
+    requiredGold: 0,
+    collectedDiamond: 0,
+    requiredDiamond: 0,
+    health: 3,
+    difficulty: progress.difficulty,
+    timeLeft: 120,
+    maxTime: 120,
+    elapsedTime: 0,
+    isInverted: false,
+    isDark: false,
+    tutorialIntroStep: 'none',
+    tutorialStage: 1,
+    tutorialMoveProgress: 0,
+    tutorialStage2Resources: 0,
+    tutorialStage3Fuel: 0,
+    tutorialStage4Diamond: 0,
+    introAlert: 'none',
+    controlsDamaged: false,
+    lightingDamaged: false,
+    controlsRepairProgress: 0,
+    controlsRepairRequired: 0,
+    lightingRepairProgress: 0,
+    lightingRepairRequired: 0,
+    moduleNoticeText: '',
+    moduleNoticeKind: 'none',
+  });
+
+  const [summary, setSummary] = useState<RunSummary>({
+    level: GameLevel.Tutorial,
+    score: 0,
+    resourceScore: 0,
+    collectedMetal: 0,
+    collectedGold: 0,
+    collectedDiamond: 0,
+    totalResourcesCollected: 0,
+    timeLeft: 0,
+    elapsedTime: 0,
+    gameOverReason: null,
+    isNewRecord: false,
+  });
+
+  const syncStateToReact = useCallback(() => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return;
+    const s = ctrl.getGameState();
+    const lvlLogic = ctrl.getLevelLogic();
+
+    setScreen(s.currentScreen);
+
+    const isInverted = s.controlsDamaged;
+    const isDark = s.lightingDamaged;
+
+    setHud({
+      level: s.currentLevel,
+      score: s.score,
+      resourceScore: s.resourceScore,
+      requiredScore: lvlLogic.getRequiredScoreForLevel(s.currentLevel),
+      usesResourceGoals: s.usesResourceGoals,
+      collectedMetal: s.collectedMetal,
+      requiredMetal: s.requiredMetal,
+      collectedGold: s.collectedGold,
+      requiredGold: s.requiredGold,
+      collectedDiamond: s.collectedDiamond,
+      requiredDiamond: s.requiredDiamond,
+      health: s.player.health,
+      difficulty: s.globalDifficulty,
+      timeLeft: s.timeLeft,
+      maxTime: lvlLogic.getTimeForLevel(s.currentLevel),
+      elapsedTime: s.elapsedTime,
+      isInverted,
+      isDark,
+      tutorialIntroStep: s.tutorialIntroStep,
+      tutorialStage: s.tutorialStage,
+      tutorialMoveProgress: s.tutorialMoveProgress,
+      tutorialStage2Resources: s.tutorialStage2Resources,
+      tutorialStage3Fuel: s.tutorialStage3Fuel,
+      tutorialStage4Diamond: s.tutorialStage4Diamond,
+      introAlert: s.introAlert,
+      controlsDamaged: s.controlsDamaged,
+      lightingDamaged: s.lightingDamaged,
+      controlsRepairProgress: s.controlsRepairProgress,
+      controlsRepairRequired: s.controlsRepairRequired,
+      lightingRepairProgress: s.lightingRepairProgress,
+      lightingRepairRequired: s.lightingRepairRequired,
+      moduleNoticeText: s.moduleNoticeText,
+      moduleNoticeKind: s.moduleNoticeKind,
+    });
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -19,7 +157,46 @@ export function App() {
     if (!ctx) return;
 
     const assets = createGameAssets();
-    const controller = new GameController(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    const handleRunEnd = (completed: boolean) => {
+      const ctrl = controllerRef.current;
+      if (!ctrl) return;
+      const s = ctrl.getGameState();
+      const effectiveScore =
+        s.currentLevel === GameLevel.Survival ? s.resourceScore : s.score;
+      const prevBest = progressRef.current.bestScores[s.currentLevel] ?? 0;
+      const isNewRecord = effectiveScore > prevBest && effectiveScore > 0;
+
+      const updated = recordLevelResult(
+        progressRef.current,
+        s.currentLevel,
+        effectiveScore,
+        completed,
+        s.elapsedTime
+      );
+      setProgress(updated);
+      setSummary({
+        level: s.currentLevel,
+        score: s.score,
+        resourceScore: s.resourceScore,
+        collectedMetal: s.collectedMetal,
+        collectedGold: s.collectedGold,
+        collectedDiamond: s.collectedDiamond,
+        totalResourcesCollected: s.totalResourcesCollected,
+        timeLeft: s.timeLeft,
+        elapsedTime: s.elapsedTime,
+        gameOverReason: s.gameOverReason,
+        isNewRecord,
+      });
+      syncStateToReact();
+    };
+
+    const controller = new GameController(
+      LOGICAL_WIDTH,
+      LOGICAL_HEIGHT,
+      progressRef.current,
+      handleRunEnd
+    );
+    controllerRef.current = controller;
     const renderer = new Renderer(LOGICAL_WIDTH, LOGICAL_HEIGHT, assets);
 
     const keys = {
@@ -28,93 +205,90 @@ export function App() {
       left: false,
       right: false,
     };
-    let hoverPos: Point | null = null;
+
+    let pointerActive = false;
+    let pointerLogical: Point = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
 
     const toLogicalPoint = (clientX: number, clientY: number): Point => {
       const rect = canvas.getBoundingClientRect();
-      const scaleX = LOGICAL_WIDTH / rect.width;
-      const scaleY = LOGICAL_HEIGHT / rect.height;
       return {
-        x: (clientX - rect.left) * scaleX,
-        y: (clientY - rect.top) * scaleY,
+        x: ((clientX - rect.left) * LOGICAL_WIDTH) / rect.width,
+        y: ((clientY - rect.top) * LOGICAL_HEIGHT) / rect.height,
       };
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (rebindingRef.current) {
+        return;
+      }
+      const binds = progressRef.current.keyBindings;
+      if (e.code === binds.pause || (binds.pause !== 'Escape' && e.key === 'Escape')) {
         e.preventDefault();
         controller.handleEscape();
+        syncStateToReact();
         return;
       }
 
-      switch (e.code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          keys.up = true;
-          break;
-        case 'KeyS':
-        case 'ArrowDown':
-          keys.down = true;
-          break;
-        case 'KeyA':
-        case 'ArrowLeft':
-          keys.left = true;
-          break;
-        case 'KeyD':
-        case 'ArrowRight':
-          keys.right = true;
-          break;
+      if (e.code === binds.restart) {
+        const s = controller.getGameState();
+        if (
+          (s.currentScreen === GameScreen.Playing &&
+            s.tutorialIntroStep === 'none' &&
+            s.introAlert === 'none') ||
+          s.currentScreen === GameScreen.Pause ||
+          s.currentScreen === GameScreen.GameOverScreen
+        ) {
+          controller.restartLevel();
+          syncStateToReact();
+          return;
+        }
+      }
+
+      if (e.code === binds.up || e.code === 'ArrowUp') {
+        keys.up = true;
+      } else if (e.code === binds.down || e.code === 'ArrowDown') {
+        keys.down = true;
+      } else if (e.code === binds.left || e.code === 'ArrowLeft') {
+        keys.left = true;
+      } else if (e.code === binds.right || e.code === 'ArrowRight') {
+        keys.right = true;
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      switch (e.code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          keys.up = false;
-          break;
-        case 'KeyS':
-        case 'ArrowDown':
-          keys.down = false;
-          break;
-        case 'KeyA':
-        case 'ArrowLeft':
-          keys.left = false;
-          break;
-        case 'KeyD':
-        case 'ArrowRight':
-          keys.right = false;
-          break;
+      const binds = progressRef.current.keyBindings;
+      if (e.code === binds.up || e.code === 'ArrowUp') {
+        keys.up = false;
+      } else if (e.code === binds.down || e.code === 'ArrowDown') {
+        keys.down = false;
+      } else if (e.code === binds.left || e.code === 'ArrowLeft') {
+        keys.left = false;
+      } else if (e.code === binds.right || e.code === 'ArrowRight') {
+        keys.right = false;
       }
     };
 
-    const onMouseMove = (e: MouseEvent) => {
-      const pt = toLogicalPoint(e.clientX, e.clientY);
-      hoverPos = pt;
-      const interactive = controller.getInteractiveRects();
-      setIsHoveringInteractive(interactive.some((r) => rectContains(r, pt)));
-    };
-
-    const onMouseLeave = () => {
-      hoverPos = null;
-      setIsHoveringInteractive(false);
-    };
-
-    const onMouseClick = (e: MouseEvent) => {
-      const pt = toLogicalPoint(e.clientX, e.clientY);
-      const state = controller.getGameState();
+    const onPointerDown = (e: PointerEvent) => {
+      if (!progressRef.current.mouseControl) return;
+      const s = controller.getGameState();
       if (
-        state.currentScreen === GameScreen.Menu ||
-        state.currentScreen === GameScreen.LevelSelection ||
-        state.currentScreen === GameScreen.Pause ||
-        state.currentScreen === GameScreen.LevelComplete ||
-        state.currentScreen === GameScreen.GameOverScreen ||
-        state.currentScreen === GameScreen.Customization
+        s.currentScreen !== GameScreen.Playing ||
+        s.tutorialIntroStep !== 'none' ||
+        s.introAlert !== 'none'
       ) {
-        controller.handleMenuClick(pt);
-        const interactive = controller.getInteractiveRects();
-        setIsHoveringInteractive(interactive.some((r) => rectContains(r, pt)));
+        return;
       }
+      pointerActive = true;
+      pointerLogical = toLogicalPoint(e.clientX, e.clientY);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!pointerActive) return;
+      pointerLogical = toLogicalPoint(e.clientX, e.clientY);
+    };
+
+    const onPointerUp = () => {
+      pointerActive = false;
     };
 
     const onBlur = () => {
@@ -122,18 +296,21 @@ export function App() {
       keys.down = false;
       keys.left = false;
       keys.right = false;
+      pointerActive = false;
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
-    canvas.addEventListener('mousemove', onMouseMove);
-    canvas.addEventListener('mouseleave', onMouseLeave);
-    canvas.addEventListener('click', onMouseClick);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
     let animationFrameId = 0;
     let lastTime = performance.now();
     let accumulator = 0;
+    let hudSyncCounter = 0;
 
     const loop = (now: number) => {
       const delta = Math.min(now - lastTime, 100);
@@ -141,13 +318,31 @@ export function App() {
       accumulator += delta;
 
       while (accumulator >= FIXED_STEP_MS) {
-        if (controller.getGameState().currentScreen === GameScreen.Playing) {
+        const s = controller.getGameState();
+        if (
+          s.currentScreen === GameScreen.Playing &&
+          s.tutorialIntroStep === 'none' &&
+          s.introAlert === 'none'
+        ) {
           let dx = 0;
           let dy = 0;
           if (keys.left) dx -= 1;
           if (keys.right) dx += 1;
           if (keys.up) dy -= 1;
           if (keys.down) dy += 1;
+
+          if (dx === 0 && dy === 0 && pointerActive) {
+            const pCenterX = s.player.position.x + s.player.size / 2;
+            const pCenterY = s.player.position.y + s.player.size / 2;
+            const diffX = pointerLogical.x - pCenterX;
+            const diffY = pointerLogical.y - pCenterY;
+            const dist = Math.hypot(diffX, diffY);
+            if (dist > 14) {
+              dx = diffX / dist;
+              dy = diffY / dist;
+            }
+          }
+
           controller.updateWithDirection(dx, dy);
         } else {
           controller.update();
@@ -155,7 +350,16 @@ export function App() {
         accumulator -= FIXED_STEP_MS;
       }
 
-      renderer.render(ctx, controller, hoverPos);
+      renderer.render(ctx, controller);
+
+      hudSyncCounter++;
+      if (hudSyncCounter >= 4) {
+        hudSyncCounter = 0;
+        if (controller.getGameState().currentScreen === GameScreen.Playing) {
+          syncStateToReact();
+        }
+      }
+
       animationFrameId = requestAnimationFrame(loop);
     };
 
@@ -166,22 +370,267 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
-      canvas.removeEventListener('mousemove', onMouseMove);
-      canvas.removeEventListener('mouseleave', onMouseLeave);
-      canvas.removeEventListener('click', onMouseClick);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
     };
-  }, []);
+  }, [syncStateToReact]);
+
+  const handleNavigate = (nextScreen: GameScreen) => {
+    controllerRef.current?.setScreen(nextScreen);
+    syncStateToReact();
+  };
+
+  const handleOpenCustomization = (tab: CustomizationTab) => {
+    setCustomTab(tab);
+    controllerRef.current?.setScreen(GameScreen.Customization);
+    syncStateToReact();
+  };
+
+  const handleChangeCustomTab = (tab: CustomizationTab) => {
+    soundEngine.playClick();
+    setCustomTab(tab);
+  };
+
+  const handleStartLevel = (level: GameLevel) => {
+    controllerRef.current?.startLevel(level);
+    syncStateToReact();
+  };
+
+  const handleAdvanceTutorialIntro = () => {
+    controllerRef.current?.advanceTutorialIntro();
+    syncStateToReact();
+  };
+
+  const handleDismissIntroAlert = () => {
+    controllerRef.current?.dismissIntroAlert();
+    syncStateToReact();
+  };
+
+  const handleResume = () => {
+    controllerRef.current?.resumeGame();
+    syncStateToReact();
+  };
+
+  const handlePause = () => {
+    controllerRef.current?.pauseGame();
+    syncStateToReact();
+  };
+
+  const handleRestart = () => {
+    controllerRef.current?.restartLevel();
+    syncStateToReact();
+  };
+
+  const handleNextLevel = () => {
+    controllerRef.current?.nextLevel();
+    syncStateToReact();
+  };
+
+  const updateSavedSettings = (patch: Partial<SavedProgress>) => {
+    const next = { ...progressRef.current, ...patch };
+    saveProgress(next);
+    setProgress(next);
+    soundEngine.setConfig({
+      masterSound: next.masterSound,
+      uiSound: next.uiSound,
+      fxSound: next.fxSound,
+    });
+  };
+
+  const handleChangeDifficulty = (d: GameDifficulty) => {
+    setDifficulty(d);
+    controllerRef.current?.setDifficulty(d);
+    updateSavedSettings({ difficulty: d });
+    syncStateToReact();
+  };
+
+  const handleChangeShipType = (s: ShipType) => {
+    setShipType(s);
+    controllerRef.current?.setShipType(s);
+    updateSavedSettings({ selectedShipType: s });
+  };
+
+  const handleChangeColor = (c: PlayerColor) => {
+    setPlayerColor(c);
+    controllerRef.current?.setPlayerColor(c);
+    updateSavedSettings({ selectedColor: c });
+  };
+
+  const handleChangeBackground = (b: BackgroundStyle) => {
+    setBackgroundStyle(b);
+    controllerRef.current?.setBackgroundStyle(b);
+    updateSavedSettings({ selectedBackground: b });
+  };
+
+  const handleChangeLanguage = (lang: Language) => {
+    setLanguage(lang);
+    controllerRef.current?.setLanguage(lang);
+    updateSavedSettings({ language: lang });
+  };
+
+  const handleToggleMasterSound = () => {
+    const nextVal = !progressRef.current.masterSound;
+    updateSavedSettings({ masterSound: nextVal });
+    if (nextVal) soundEngine.playClick();
+  };
+
+  const handleToggleUiSound = () => {
+    const nextVal = !progressRef.current.uiSound;
+    updateSavedSettings({ uiSound: nextVal });
+    if (nextVal) soundEngine.playClick();
+  };
+
+  const handleToggleFxSound = () => {
+    const nextVal = !progressRef.current.fxSound;
+    updateSavedSettings({ fxSound: nextVal });
+    soundEngine.playClick();
+  };
+
+  const handleToggleMouseControl = () => {
+    const nextVal = !progressRef.current.mouseControl;
+    updateSavedSettings({ mouseControl: nextVal });
+    soundEngine.playClick();
+  };
+
+  const handleToggleScreenShake = () => {
+    const nextVal = !progressRef.current.screenShake;
+    controllerRef.current?.setScreenShake(nextVal);
+    updateSavedSettings({ screenShake: nextVal });
+  };
+
+  const handleToggleParticles = () => {
+    const nextVal = !progressRef.current.particlesEnabled;
+    controllerRef.current?.setParticlesEnabled(nextVal);
+    updateSavedSettings({ particlesEnabled: nextVal });
+  };
+
+  const handleStartRebind = (action: keyof KeyBindings) => {
+    soundEngine.playClick();
+    setRebindingAction((prev) => (prev === action ? null : action));
+  };
+
+  const handleResetKeyBindings = () => {
+    soundEngine.playClick();
+    setRebindingAction(null);
+    updateSavedSettings({ keyBindings: { ...DEFAULT_KEY_BINDINGS } });
+  };
+
+  useEffect(() => {
+    if (!rebindingAction) return;
+    const onCaptureKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === 'Escape' && rebindingAction !== 'pause') {
+        setRebindingAction(null);
+        return;
+      }
+      const nextBindings: KeyBindings = {
+        ...progressRef.current.keyBindings,
+        [rebindingAction]: e.code,
+      };
+      updateSavedSettings({ keyBindings: nextBindings });
+      soundEngine.playClick();
+      setRebindingAction(null);
+    };
+    window.addEventListener('keydown', onCaptureKey, true);
+    return () => window.removeEventListener('keydown', onCaptureKey, true);
+  }, [rebindingAction]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    const stateMap: Record<GameScreen, string> = {
+      [GameScreen.Menu]: 'title',
+      [GameScreen.LevelSelection]: 'title',
+      [GameScreen.Customization]: 'title',
+      [GameScreen.Playing]: 'playing',
+      [GameScreen.Pause]: 'paused',
+      [GameScreen.LevelComplete]: 'gameover',
+      [GameScreen.GameOverScreen]: 'gameover',
+    };
+    document.body.dataset.state = stateMap[screen] ?? 'title';
+  }, [screen]);
+
+  const isMenuScreen =
+    screen === GameScreen.Menu ||
+    screen === GameScreen.LevelSelection ||
+    screen === GameScreen.Customization;
 
   return (
-    <main className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        width={LOGICAL_WIDTH}
-        height={LOGICAL_HEIGHT}
-        className={`max-w-full max-h-full aspect-video block ${
-          isHoveringInteractive ? 'cursor-pointer' : 'cursor-default'
-        }`}
-      />
+    <main className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-[#090c10]">
+      {screen !== GameScreen.Menu && progress.gridEnabled && (
+        <div className="retro-grid pointer-events-none absolute inset-0 z-1" />
+      )}
+      {progress.scanlinesEnabled && (
+        <div
+          className={`scanlines pointer-events-none absolute inset-0 z-40 ${
+            isMenuScreen ? 'opacity-45' : 'opacity-20'
+          }`}
+        />
+      )}
+
+      <div className="relative z-10 flex h-full w-full items-center justify-center">
+        <canvas
+          ref={canvasRef}
+          width={LOGICAL_WIDTH}
+          height={LOGICAL_HEIGHT}
+          className={`aspect-video block max-h-full max-w-full touch-none transition-opacity duration-200 ${
+            screen === GameScreen.Menu
+              ? 'pointer-events-none absolute inset-0 h-full w-full object-cover opacity-95'
+              : isMenuScreen
+              ? 'pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20'
+              : 'opacity-100'
+          }`}
+        />
+
+        {screen === GameScreen.Playing && <GameHud hud={hud} language={language} />}
+
+        <MenuOverlays
+          screen={screen}
+          customTab={customTab}
+          tutorialIntroStep={hud.tutorialIntroStep}
+          introAlert={hud.introAlert}
+          controlsRepairRequired={hud.controlsRepairRequired}
+          lightingRepairRequired={hud.lightingRepairRequired}
+          progress={progress}
+          language={language}
+          difficulty={difficulty}
+          shipType={shipType}
+          playerColor={playerColor}
+          backgroundStyle={backgroundStyle}
+          rebindingAction={rebindingAction}
+          summary={summary}
+          onNavigate={handleNavigate}
+          onOpenCustomization={handleOpenCustomization}
+          onChangeCustomTab={(tab) => {
+            setRebindingAction(null);
+            handleChangeCustomTab(tab);
+          }}
+          onStartLevel={handleStartLevel}
+          onAdvanceTutorialIntro={handleAdvanceTutorialIntro}
+          onDismissIntroAlert={handleDismissIntroAlert}
+          onResume={handleResume}
+          onRestart={handleRestart}
+          onNextLevel={handleNextLevel}
+          onChangeDifficulty={handleChangeDifficulty}
+          onChangeShipType={handleChangeShipType}
+          onChangeColor={handleChangeColor}
+          onChangeBackground={handleChangeBackground}
+          onChangeLanguage={handleChangeLanguage}
+          onToggleMasterSound={handleToggleMasterSound}
+          onToggleUiSound={handleToggleUiSound}
+          onToggleFxSound={handleToggleFxSound}
+          onToggleMouseControl={handleToggleMouseControl}
+          onToggleScreenShake={handleToggleScreenShake}
+          onToggleParticles={handleToggleParticles}
+          onStartRebind={handleStartRebind}
+          onResetKeyBindings={handleResetKeyBindings}
+        />
+      </div>
     </main>
   );
 }

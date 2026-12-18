@@ -1,4 +1,4 @@
-import { BackgroundStyle, DebrisType, PlayerColor, ShipType } from './types';
+import { BackgroundStyle, DebrisType, PlayerColor, ShipType, getShipSpritePrefix } from './types';
 
 export interface GameAssets {
   backgrounds: Record<BackgroundStyle, HTMLImageElement>;
@@ -19,19 +19,37 @@ export function createGameAssets(): GameAssets {
     [BackgroundStyle.MultiSpace]: loadImage('/assets/background_0003.jpg'),
     [BackgroundStyle.PixelSpace]: loadImage('/assets/background_0004.jpg'),
     [BackgroundStyle.Nebula]: loadImage('/assets/background_0005.jpg'),
+    [BackgroundStyle.EmeraldRift]: loadImage('/assets/background_0006.jpg'),
+    [BackgroundStyle.SolarAmber]: loadImage('/assets/background_0007.jpg'),
+    [BackgroundStyle.CrimsonVeil]: loadImage('/assets/background_0008.jpg'),
+    [BackgroundStyle.ArcticAurora]: loadImage('/assets/background_0009.jpg'),
+    [BackgroundStyle.ObsidianRing]: loadImage('/assets/background_0010.jpg'),
   };
 
   const ships: Record<string, HTMLImageElement> = {};
-  const shipTypes = [ShipType.Cargo, ShipType.Transport];
+  const shipTypes = [
+    ShipType.Cargo,
+    ShipType.Transport,
+    ShipType.Interceptor,
+    ShipType.Harvester,
+  ];
   const colors: Array<[PlayerColor, string]> = [
     [PlayerColor.Blue, 'blue'],
     [PlayerColor.Red, 'red'],
     [PlayerColor.Green, 'green'],
     [PlayerColor.Orange, 'orange'],
+    [PlayerColor.Purple, 'purple'],
+    [PlayerColor.Cyan, 'cyan'],
+    [PlayerColor.Yellow, 'yellow'],
+    [PlayerColor.Pink, 'pink'],
+    [PlayerColor.Lime, 'lime'],
+    [PlayerColor.Indigo, 'indigo'],
+    [PlayerColor.Crimson, 'crimson'],
+    [PlayerColor.Black, 'black'],
   ];
 
   for (const type of shipTypes) {
-    const prefix = type === ShipType.Cargo ? 'playerShip1' : 'playerShip2';
+    const prefix = getShipSpritePrefix(type);
     for (const [colorEnum, colorName] of colors) {
       ships[`${type}_${colorEnum}`] = loadImage(`/assets/${prefix}_${colorName}.png`);
     }

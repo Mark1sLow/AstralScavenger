@@ -1,12 +1,86 @@
 @import "tailwindcss";
 
-html,
-body,
-#root {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: #000;
-  overflow: hidden;
+@layer base {
+  :root {
+    --bg: #090c10;
+    --ink: #e6edf3;
+    --accent: #2dd4bf;
+    --panel-bg: #161b22;
+    --panel-bg-dark: #0d1117;
+    --panel-border: #30363d;
+    --gold: #fbbf24;
+    --cyan: #38bdf8;
+    --orange: #fb923c;
+    --green: #4ade80;
+    --danger: #f43f5e;
+  }
+
+  ::selection {
+    background: #2dd4bf;
+    color: #000000;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #090c10;
+    color: #e6edf3;
+    font-family: 'Space Mono', monospace;
+    overflow: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'DotGothic16', monospace;
+}
+
+.font-mono-num {
+  font-family: 'Space Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.retro-grid {
+  background-image:
+    linear-gradient(rgba(45, 212, 191, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.22) 0px,
+    rgba(0, 0, 0, 0.22) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+}
+
+.arcade-btn {
+  box-shadow: 4px 4px 0px #000000;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.arcade-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #000000;
+}
+
+.arcade-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #000000;
+}
+
+.arcade-title-shadow {
+  text-shadow:
+    0 0 12px rgba(45, 212, 191, 0.45),
+    4px 4px 0px rgba(45, 212, 191, 0.28);
+}
+
+.pixel-sprite {
+  image-rendering: pixelated;
 }
