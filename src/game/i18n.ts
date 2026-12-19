@@ -27,6 +27,11 @@ export interface Translations {
   // Main menu
   menuDesc: string;
   startGame: string;
+  exitGame: string;
+  exitConfirmTitle: string;
+  exitConfirmDesc: string;
+  exitConfirmYes: string;
+  cancel: string;
 
   // Level selection
   selectLevel: string;
@@ -195,6 +200,11 @@ const RU: Translations = {
 
   menuDesc: 'Пилотируйте космический корабль в поясе астероидов и собирайте ресурсы',
   startGame: 'Начать игру',
+  exitGame: 'Выход',
+  exitConfirmTitle: 'Выйти из игры?',
+  exitConfirmDesc: 'Вы точно хотите выйти из игры?',
+  exitConfirmYes: 'Да, выйти',
+  cancel: 'Отмена',
 
   selectLevel: 'Выбор уровня',
   completedOf15: (n) => `Пройдено ${n} из 15`,
@@ -384,6 +394,11 @@ const EN: Translations = {
 
   menuDesc: 'Pilot a spaceship through the asteroid belt and collect resources',
   startGame: 'Start Game',
+  exitGame: 'Exit',
+  exitConfirmTitle: 'Exit Game?',
+  exitConfirmDesc: 'Are you sure you want to exit the game?',
+  exitConfirmYes: 'Yes, Exit',
+  cancel: 'Cancel',
 
   selectLevel: 'Select Level',
   completedOf15: (n) => `Completed ${n} of 15`,

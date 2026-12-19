@@ -51,6 +51,7 @@ export function App() {
   const [rebindingAction, setRebindingAction] = useState<keyof KeyBindings | null>(null);
   const rebindingRef = useRef<keyof KeyBindings | null>(null);
   rebindingRef.current = rebindingAction;
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const [hud, setHud] = useState<HudSnapshot>({
     level: GameLevel.Tutorial,
@@ -279,6 +280,11 @@ export function App() {
       const binds = progressRef.current.keyBindings;
       if (e.code === binds.pause || (binds.pause !== 'Escape' && e.key === 'Escape')) {
         e.preventDefault();
+        if (controller.getGameState().currentScreen === GameScreen.Menu) {
+          soundEngine.playClick();
+          setShowExitConfirm((prev) => !prev);
+          return;
+        }
         controller.handleEscape();
         syncStateToReact();
         return;
@@ -460,15 +466,37 @@ export function App() {
   }, [syncStateToReact]);
 
   const handleNavigate = (nextScreen: GameScreen) => {
+    setShowExitConfirm(false);
     controllerRef.current?.setScreen(nextScreen);
     syncStateToReact();
   };
 
   const handleOpenCustomization = (tab: CustomizationTab) => {
+    setShowExitConfirm(false);
     setCustomTab(tab);
     controllerRef.current?.setScreen(GameScreen.Customization);
     syncStateToReact();
   };
+
+  const handleRequestExit = useCallback(() => {
+    soundEngine.playClick();
+    setShowExitConfirm(true);
+  }, []);
+
+  const handleCancelExit = useCallback(() => {
+    soundEngine.playClick();
+    setShowExitConfirm(false);
+  }, []);
+
+  const handleConfirmExit = useCallback(() => {
+    soundEngine.playClick();
+    if (window.electronApp?.quit) {
+      window.electronApp.quit();
+      return;
+    }
+    setShowExitConfirm(false);
+    window.close();
+  }, []);
 
   const handleChangeCustomTab = useCallback((tab: CustomizationTab) => {
     setRebindingAction(null);
@@ -714,6 +742,10 @@ export function App() {
           onToggleParticles={handleToggleParticles}
           onStartRebind={handleStartRebind}
           onResetKeyBindings={handleResetKeyBindings}
+          showExitConfirm={showExitConfirm}
+          onRequestExit={handleRequestExit}
+          onConfirmExit={handleConfirmExit}
+          onCancelExit={handleCancelExit}
         />
       </div>
     </main>

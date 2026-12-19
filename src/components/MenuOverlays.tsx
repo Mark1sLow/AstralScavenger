@@ -70,6 +70,10 @@ interface MenuOverlaysProps {
   onToggleParticles: () => void;
   onStartRebind: (action: keyof KeyBindings) => void;
   onResetKeyBindings: () => void;
+  showExitConfirm: boolean;
+  onRequestExit: () => void;
+  onConfirmExit: () => void;
+  onCancelExit: () => void;
 }
 
 const COLOR_OPTIONS: Array<{ value: PlayerColor; key: string; hex: string }> = [
@@ -178,6 +182,10 @@ export const MenuOverlays = React.memo(function MenuOverlays({
   onToggleParticles,
   onStartRebind,
   onResetKeyBindings,
+  showExitConfirm,
+  onRequestExit,
+  onConfirmExit,
+  onCancelExit,
 }: MenuOverlaysProps) {
   const [settingsCategory, setSettingsCategory] = useState<'game' | 'interface'>('game');
   const t = getTranslations(language);
@@ -421,8 +429,50 @@ export const MenuOverlays = React.memo(function MenuOverlays({
             >
               {t.settings}
             </button>
+            <button
+              type="button"
+              onClick={onRequestExit}
+              className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#161b22] px-7 py-3.5 text-sm font-bold uppercase text-[#f43f5e] hover:border-[#f43f5e] whitespace-nowrap cursor-pointer"
+            >
+              {t.exitGame}
+            </button>
           </div>
         </div>
+
+        {showExitConfirm && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exit-confirm-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          >
+            <div className="flex w-full max-w-sm flex-col rounded-[4px] border-2 border-[#f43f5e] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
+              <h2
+                id="exit-confirm-title"
+                className="font-display text-3xl uppercase leading-tight text-[#f43f5e]"
+              >
+                {t.exitConfirmTitle}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#cbd5e1]">{t.exitConfirmDesc}</p>
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={onCancelExit}
+                  className="arcade-btn w-full rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-3 text-xs font-bold uppercase text-black whitespace-nowrap cursor-pointer"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={onConfirmExit}
+                  className="arcade-btn w-full rounded-[4px] border-2 border-[#f43f5e] bg-[#21262d] px-4 py-3 text-xs font-bold uppercase text-[#f43f5e] hover:bg-[#f43f5e] hover:text-white whitespace-nowrap cursor-pointer"
+                >
+                  {t.exitConfirmYes}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

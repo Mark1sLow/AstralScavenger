@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -27,6 +27,7 @@ function createWindow() {
     show: false,
     ...(hasIcon ? { icon: iconPath } : {}),
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -55,6 +56,10 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+ipcMain.on('app:quit', () => {
+  app.quit();
+});
 
 app.on('second-instance', () => {
   if (mainWindow) {
