@@ -10,7 +10,9 @@ if (!gotLock) {
 let mainWindow = null;
 
 function createWindow() {
-  const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
+  const icoPath = path.join(__dirname, '..', 'build', 'icon.ico');
+  const pngPath = path.join(__dirname, '..', 'build', 'icon.png');
+  const iconPath = fs.existsSync(icoPath) ? icoPath : pngPath;
   const hasIcon = fs.existsSync(iconPath);
 
   mainWindow = new BrowserWindow({

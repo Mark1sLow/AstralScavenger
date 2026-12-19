@@ -2,15 +2,17 @@
   "appId": "com.astralscavenger.game",
   "productName": "Astral Scavenger",
   "directories": {
-    "output": "release"
+    "output": "release",
+    "buildResources": "build"
   },
+  "publish": null,
   "files": [
     "dist/**/*",
     "electron/**/*",
     "package.json"
   ],
   "win": {
-    "icon": "build/icon.png",
+    "icon": "build/icon.ico",
     "target": [
       {
         "target": "portable",
