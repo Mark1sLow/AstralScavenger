@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameController } from './gameController';
 import { GameLogic } from './gameLogic';
-import { LevelLogic } from './levelLogic';
+import {
+  BALANCED_LEVEL_ODDS,
+  LevelLogic,
+  MAX_SURVIVAL_STATIC_HAZARDS,
+  SURVIVAL_FREEZE_INTERVAL,
+  getEffectiveBalancedOdds,
+  getSurvivalSpawnParams,
+} from './levelLogic';
 import { soundEngine } from './sound';
 import { loadProgress, recordLevelResult, SavedProgress } from './storage';
 import {
@@ -17,14 +24,18 @@ import {
   createDebris,
   createInitialGameState,
   formatKeyCode,
+  getShipUnlockRequirement,
   isLevelUnlocked,
+  isShipUnlocked,
 } from './types';
 
 function makeProgress(overrides: Partial<SavedProgress> = {}): SavedProgress {
   return {
     completedLevels: [],
     bestScores: {},
+    bestTimes: {},
     bestSurvivalTime: 0,
+    totalResourcesCollected: 0,
     selectedColor: PlayerColor.Blue,
     selectedShipType: ShipType.Cargo,
     selectedBackground: BackgroundStyle.Default,
@@ -330,8 +341,8 @@ test('malfunction levels show intro alert, pause simulation, and repair with res
   assert.equal(state.introAlert, 'both');
   assert.equal(state.lightingDamaged, true);
   assert.equal(state.controlsDamaged, true);
-  assert.equal(state.lightingRepairRequired, 8);
-  assert.equal(state.controlsRepairRequired, 12);
+  assert.equal(state.lightingRepairRequired, 12);
+  assert.equal(state.controlsRepairRequired, 6);
 });
 
 test('dark levels cap meteor count and spawn slower meteors', () => {
@@ -551,5 +562,223 @@ test('isLevelUnlocked unlocks levels sequentially while keeping Tutorial and End
   );
   assert.equal(isLevelUnlocked(GameLevel.RichHuntPlusChaos, []), false);
   assert.equal(isLevelUnlocked(GameLevel.RichHuntPlusChaos, [GameLevel.RichHuntPlusDark]), true);
+});
+
+test('only Harvester starts unlocked and remaining ships unlock by cumulative resources', () => {
+  assert.equal(getShipUnlockRequirement(ShipType.Harvester), 0);
+  assert.equal(getShipUnlockRequirement(ShipType.Cargo), 50);
+  assert.equal(getShipUnlockRequirement(ShipType.Transport), 150);
+  assert.equal(getShipUnlockRequirement(ShipType.Interceptor), 300);
+
+  assert.equal(isShipUnlocked(ShipType.Harvester, 0), true);
+  assert.equal(isShipUnlocked(ShipType.Cargo, 49), false);
+  assert.equal(isShipUnlocked(ShipType.Cargo, 50), true);
+  assert.equal(isShipUnlocked(ShipType.Transport, 149), false);
+  assert.equal(isShipUnlocked(ShipType.Transport, 150), true);
+  assert.equal(isShipUnlocked(ShipType.Interceptor, 299), false);
+  assert.equal(isShipUnlocked(ShipType.Interceptor, 300), true);
+
+  const p0 = makeProgress({ totalResourcesCollected: 0 });
+  const p1 = recordLevelResult(p0, GameLevel.Tutorial, 100, true, 40, 28);
+  assert.equal(p1.totalResourcesCollected, 28);
+  const p2 = recordLevelResult(p1, GameLevel.Survival, 140, false, 60, 25);
+  assert.equal(p2.totalResourcesCollected, 53);
+  assert.equal(isShipUnlocked(ShipType.Cargo, p2.totalResourcesCollected), true);
+});
+
+test('recordLevelResult keeps the fastest completion time per level', () => {
+  const p0 = makeProgress();
+  // Failed run does not set a completion time record
+  const pFail = recordLevelResult(p0, GameLevel.ResourceHunt, 40, false, 12.5, 5);
+  assert.equal(pFail.bestTimes[GameLevel.ResourceHunt], undefined);
+
+  // First completion sets best time
+  const p1 = recordLevelResult(pFail, GameLevel.ResourceHunt, 100, true, 34.2, 10);
+  assert.equal(p1.bestTimes[GameLevel.ResourceHunt], 34.2);
+
+  // Slower completion does not overwrite faster time
+  const p2 = recordLevelResult(p1, GameLevel.ResourceHunt, 120, true, 41.0, 12);
+  assert.equal(p2.bestTimes[GameLevel.ResourceHunt], 34.2);
+
+  // Faster completion replaces best time
+  const p3 = recordLevelResult(p2, GameLevel.ResourceHunt, 100, true, 26.7, 9);
+  assert.equal(p3.bestTimes[GameLevel.ResourceHunt], 26.7);
+
+  // Survival keeps longest time
+  const p4 = recordLevelResult(p3, GameLevel.Survival, 90, false, 75.5, 15);
+  assert.equal(p4.bestSurvivalTime, 75.5);
+  const p5 = recordLevelResult(p4, GameLevel.Survival, 60, false, 45.0, 8);
+  assert.equal(p5.bestSurvivalTime, 75.5);
+});
+
+test('resource probabilities strictly keep Metal > Gold > Diamond across balanced levels and Tutorial stage 4', () => {
+  for (const [levelKey, odds] of Object.entries(BALANCED_LEVEL_ODDS)) {
+    if (!odds) continue;
+    const diamond = odds.diamondThreshold;
+    const gold = odds.goldThreshold - odds.diamondThreshold;
+    const metal = odds.metalThreshold - odds.goldThreshold;
+    assert.ok(metal > gold, `Level ${levelKey}: expected metal (${metal}) > gold (${gold})`);
+    assert.ok(gold > diamond, `Level ${levelKey}: expected gold (${gold}) > diamond (${diamond})`);
+  }
+
+  // Empirical check for Tutorial Stage 4 spawns (excluding forced diamond when 0 active)
+  const levelLogic = new LevelLogic();
+  const state = createInitialGameState(1280, 720);
+  state.currentLevel = GameLevel.Tutorial;
+  levelLogic.setLevelRequirements(state);
+  state.tutorialStage = 4;
+
+  let metalCount = 0;
+  let goldCount = 0;
+  let diamondCount = 0;
+  for (let i = 0; i < 6000; i++) {
+    // Keep one diamond active so forced tutorial diamond spawn does not skew distribution
+    state.debris = [
+      createDebris({
+        position: { x: 20, y: 20 },
+        isCollectible: true,
+        type: DebrisType.Diamond,
+        size: 45,
+      }),
+    ];
+    levelLogic.generateDebrisForLevel(state, 1280, 720);
+    for (let j = 1; j < state.debris.length; j++) {
+      const d = state.debris[j];
+      if (d.type === DebrisType.Metal) metalCount++;
+      else if (d.type === DebrisType.Gold) goldCount++;
+      else if (d.type === DebrisType.Diamond) diamondCount++;
+    }
+  }
+  assert.ok(
+    metalCount > goldCount && goldCount > diamondCount,
+    `Tutorial stage 4 expected metal > gold > diamond, got M=${metalCount}, G=${goldCount}, D=${diamondCount}`
+  );
+});
+
+test('endless level decays resource odds over time, raises max meteors after 5 minutes, and speeds meteors up gently', () => {
+  const m0 = getSurvivalSpawnParams(0);
+  const m3 = getSurvivalSpawnParams(180);
+  const m5 = getSurvivalSpawnParams(300);
+  const m8 = getSurvivalSpawnParams(480);
+
+  // Strict rarity hierarchy at every stage
+  for (const p of [m0, m3, m5, m8]) {
+    assert.ok(p.metalChance > p.goldChance);
+    assert.ok(p.goldChance > p.diamondChance);
+    assert.ok(p.diamondChance > 0);
+  }
+
+  // Resource probabilities gradually decrease over time
+  assert.ok(m3.metalChance < m0.metalChance);
+  assert.ok(m5.metalChance < m3.metalChance);
+  assert.ok(m8.metalChance < m5.metalChance);
+  assert.ok(m8.goldChance < m0.goldChance);
+  assert.ok(m8.diamondChance < m0.diamondChance);
+
+  // Max meteors stay steady before 5 minutes, then increase after 5 minutes
+  assert.equal(m0.maxMeteors, 8);
+  assert.equal(m3.maxMeteors, 8);
+  assert.ok(m5.maxMeteors > m3.maxMeteors);
+  assert.ok(m8.maxMeteors > m5.maxMeteors);
+
+  // Extra difficulty: meteor speed multiplier rises moderately and caps
+  assert.equal(m0.meteorSpeedMultiplier, 1);
+  assert.ok(m5.meteorSpeedMultiplier > m0.meteorSpeedMultiplier);
+  assert.ok(getSurvivalSpawnParams(3600).meteorSpeedMultiplier <= 1.35);
+});
+
+test('endless level freezes one moving meteor every 2 minutes into a static hazard up to the cap', () => {
+  const logic = new GameLogic(1280, 720);
+  const levelLogic = new LevelLogic();
+  const state = createInitialGameState(1280, 720);
+  state.currentLevel = GameLevel.Survival;
+  state.currentScreen = GameScreen.Playing;
+  levelLogic.setLevelRequirements(state);
+  state.timeLeft = 90;
+  state.survivalNextBreakdownTime = 99999; // isolate freeze test
+  state.player.position = { x: 100, y: 360 };
+
+  assert.equal(state.survivalNextFreezeTime, SURVIVAL_FREEZE_INTERVAL);
+
+  // Spawn 5 moving meteors well inside safe bounds and away from player
+  for (let i = 0; i < 5; i++) {
+    state.debris.push(
+      createDebris({
+        position: { x: 520 + i * 110, y: 300 },
+        velocity: { x: 0.4, y: 0.2 },
+        isCollectible: false,
+        isStatic: false,
+        type: DebrisType.Standard,
+        size: 48,
+      })
+    );
+  }
+
+  // Trigger up to cap + 1 cycles of 2 minutes
+  for (let cycle = 0; cycle < MAX_SURVIVAL_STATIC_HAZARDS + 1; cycle++) {
+    state.elapsedTime = state.survivalNextFreezeTime;
+    logic.update(state);
+
+    // Let any freezing meteor decelerate completely to static
+    for (let f = 0; f < 100; f++) {
+      // keep fuel topped up
+      state.timeLeft = 90;
+      logic.update(state);
+    }
+
+    const staticCount = state.debris.filter((d) => !d.isCollectible && d.isStatic).length;
+    assert.equal(staticCount, Math.min(cycle + 1, MAX_SURVIVAL_STATIC_HAZARDS));
+  }
+
+  // Every frozen meteor stops completely
+  const statics = state.debris.filter((d) => !d.isCollectible && d.isStatic);
+  assert.equal(statics.length, MAX_SURVIVAL_STATIC_HAZARDS);
+  for (const s of statics) {
+    assert.equal(s.velocity.x, 0);
+    assert.equal(s.velocity.y, 0);
+    assert.equal(s.isFreezing, false);
+  }
+});
+
+test('levels 3, 7, 8, 9, 10, and 11 apply updated meteor density, repair thresholds, and score goals', () => {
+  const levelLogic = new LevelLogic();
+  const state = createInitialGameState(1280, 720);
+
+  // Level 8: lighting repair = 10
+  state.currentLevel = GameLevel.DarkZone;
+  levelLogic.setLevelRequirements(state);
+  assert.equal(state.lightingRepairRequired, 10);
+
+  // Level 9: +10% more meteors after controls module is restored
+  const l9Damaged = getEffectiveBalancedOdds(GameLevel.StaticInverted, true)!;
+  const l9Restored = getEffectiveBalancedOdds(GameLevel.StaticInverted, false)!;
+  assert.ok(100 - l9Restored.metalThreshold > 100 - l9Damaged.metalThreshold);
+  assert.ok(l9Restored.maxMovingMeteors > l9Damaged.maxMovingMeteors);
+  assert.ok(l9Restored.spawnChance > l9Damaged.spawnChance);
+  // Keep strict Metal > Gold > Diamond after restoration
+  const l9d = l9Restored.diamondThreshold;
+  const l9g = l9Restored.goldThreshold - l9Restored.diamondThreshold;
+  const l9m = l9Restored.metalThreshold - l9Restored.goldThreshold;
+  assert.ok(l9m > l9g && l9g > l9d);
+
+  // Level 10: lighting repair = 12, required score = 220
+  state.currentLevel = GameLevel.DarkStatic;
+  levelLogic.setLevelRequirements(state);
+  assert.equal(state.lightingRepairRequired, 12);
+  assert.equal(levelLogic.getRequiredScoreForLevel(GameLevel.DarkStatic), 220);
+
+  // Level 11: lighting repair = 12, controls repair = 6
+  state.currentLevel = GameLevel.DarkInverted;
+  levelLogic.setLevelRequirements(state);
+  assert.equal(state.lightingRepairRequired, 12);
+  assert.equal(state.controlsRepairRequired, 6);
+
+  // Updated meteor shares & caps on levels 3, 7, 8
+  assert.equal(100 - BALANCED_LEVEL_ODDS[GameLevel.ResourceGoal1]!.metalThreshold, 74);
+  assert.equal(BALANCED_LEVEL_ODDS[GameLevel.ResourceGoal1]!.maxMovingMeteors, 10);
+  assert.equal(100 - BALANCED_LEVEL_ODDS[GameLevel.RichHunt]!.metalThreshold, 73);
+  assert.equal(BALANCED_LEVEL_ODDS[GameLevel.RichHunt]!.maxMovingMeteors, 11);
+  assert.equal(100 - BALANCED_LEVEL_ODDS[GameLevel.DarkZone]!.metalThreshold, 67);
+  assert.equal(BALANCED_LEVEL_ODDS[GameLevel.DarkZone]!.maxMovingMeteors, 8);
 });
 

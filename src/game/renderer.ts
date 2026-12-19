@@ -157,6 +157,21 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(cx, cy, d.size * 0.56, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (d.isFreezing) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.visualTime * 10 + d.pulsePhase);
+        ctx.fillStyle = `rgba(251, 191, 36, ${(0.12 + 0.1 * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, d.size * 0.64, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.55 + 0.35 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, d.size * (0.62 - 0.06 * pulse), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       const texture = d.isCollectible

@@ -163,15 +163,21 @@ export function App() {
       const s = ctrl.getGameState();
       const effectiveScore =
         s.currentLevel === GameLevel.Survival ? s.resourceScore : s.score;
-      const prevBest = progressRef.current.bestScores[s.currentLevel] ?? 0;
-      const isNewRecord = effectiveScore > prevBest && effectiveScore > 0;
+      const prevBestTime = progressRef.current.bestTimes[s.currentLevel];
+      const isNewRecord =
+        s.currentLevel === GameLevel.Survival
+          ? s.elapsedTime > progressRef.current.bestSurvivalTime && s.elapsedTime > 0
+          : completed &&
+            s.elapsedTime > 0 &&
+            (prevBestTime === undefined || s.elapsedTime < prevBestTime);
 
       const updated = recordLevelResult(
         progressRef.current,
         s.currentLevel,
         effectiveScore,
         completed,
-        s.elapsedTime
+        s.elapsedTime,
+        s.totalResourcesCollected
       );
       setProgress(updated);
       setSummary({
@@ -395,6 +401,7 @@ export function App() {
 
   const handleStartLevel = (level: GameLevel) => {
     controllerRef.current?.startLevel(level);
+    setSummary((prev) => ({ ...prev, level }));
     syncStateToReact();
   };
 
@@ -425,6 +432,10 @@ export function App() {
 
   const handleNextLevel = () => {
     controllerRef.current?.nextLevel();
+    const nextLvl = controllerRef.current?.getGameState().currentLevel;
+    if (nextLvl !== undefined) {
+      setSummary((prev) => ({ ...prev, level: nextLvl }));
+    }
     syncStateToReact();
   };
 

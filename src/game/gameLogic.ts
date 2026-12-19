@@ -1,5 +1,9 @@
 import { getTranslations } from './i18n';
-import { LevelLogic } from './levelLogic';
+import {
+  LevelLogic,
+  MAX_SURVIVAL_STATIC_HAZARDS,
+  SURVIVAL_FREEZE_INTERVAL,
+} from './levelLogic';
 import { PlayerLogic } from './playerLogic';
 import { soundEngine } from './sound';
 import {
@@ -137,10 +141,39 @@ export class GameLogic {
       d.angle += d.spinSpeed;
       if (d.isStatic) continue;
 
-      d.position = {
-        x: d.position.x + d.velocity.x,
-        y: d.position.y + d.velocity.y,
-      };
+      if (d.isFreezing) {
+        d.velocity = {
+          x: d.velocity.x * 0.94,
+          y: d.velocity.y * 0.94,
+        };
+        if (Math.hypot(d.velocity.x, d.velocity.y) < 0.12) {
+          d.velocity = { x: 0, y: 0 };
+          d.isFreezing = false;
+          d.isStatic = true;
+          d.spinSpeed = (Math.random() - 0.5) * 0.008;
+          if (state.currentLevel === GameLevel.Survival) {
+            this.spawnBurst(
+              state,
+              d.position.x + d.size / 2,
+              d.position.y + d.size / 2,
+              '#F59E0B',
+              10
+            );
+          }
+        }
+      }
+
+      const nextX = d.position.x + d.velocity.x;
+      const nextY = d.position.y + d.velocity.y;
+      d.position = d.isFreezing
+        ? {
+            x: Math.max(24, Math.min(this.width - 24 - d.size, nextX)),
+            y: Math.max(84, Math.min(this.height - 24 - d.size, nextY)),
+          }
+        : {
+            x: nextX,
+            y: nextY,
+          };
       if (
         d.position.x < -d.size ||
         d.position.x > this.width ||
@@ -162,6 +195,7 @@ export class GameLogic {
 
     this.updateTutorialProgress(state, dt);
     this.updateSurvivalBreakdowns(state);
+    this.updateSurvivalFreezingMeteors(state);
 
     this.levelLogic.generateDebrisForLevel(state, this.width, this.height);
 
@@ -256,6 +290,47 @@ export class GameLogic {
     soundEngine.playWarning();
     state.shakeTimer = Math.max(state.shakeTimer, 0.22);
     state.shakeIntensity = Math.max(state.shakeIntensity, 5);
+  }
+
+  private updateSurvivalFreezingMeteors(state: GameState): void {
+    if (state.currentLevel !== GameLevel.Survival) return;
+    if (state.elapsedTime < state.survivalNextFreezeTime) return;
+
+    const hazardCount = state.debris.filter(
+      (d) => d.isActive && !d.isCollectible && (d.isStatic || d.isFreezing)
+    ).length;
+
+    if (hazardCount >= MAX_SURVIVAL_STATIC_HAZARDS) {
+      state.survivalNextFreezeTime = state.elapsedTime + SURVIVAL_FREEZE_INTERVAL;
+      return;
+    }
+
+    const px = state.player.position.x + state.player.size / 2;
+    const py = state.player.position.y + state.player.size / 2;
+
+    const candidates = state.debris.filter((d) => {
+      if (!d.isActive || d.isCollectible || d.isStatic || d.isFreezing) return false;
+      const inSafeBounds =
+        d.position.x >= 90 &&
+        d.position.x <= this.width - 90 - d.size &&
+        d.position.y >= 110 &&
+        d.position.y <= this.height - 110 - d.size;
+      if (!inSafeBounds) return false;
+      const dcx = d.position.x + d.size / 2;
+      const dcy = d.position.y + d.size / 2;
+      return Math.hypot(dcx - px, dcy - py) >= 140;
+    });
+
+    if (candidates.length === 0) {
+      // Wait briefly until a moving meteor enters safe inner space
+      state.survivalNextFreezeTime = state.elapsedTime + 2;
+      return;
+    }
+
+    const target = candidates[randInt(0, candidates.length)];
+    target.isFreezing = true;
+    state.survivalNextFreezeTime = state.elapsedTime + SURVIVAL_FREEZE_INTERVAL;
+    soundEngine.playWarning();
   }
 
   private handleResourceCollectedForRepair(state: GameState, cx: number, cy: number): void {

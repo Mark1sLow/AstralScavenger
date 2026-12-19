@@ -16,6 +16,189 @@ function randFloat(min: number, max: number): number {
   return min + Math.random() * (max - min);
 }
 
+export const SURVIVAL_FREEZE_INTERVAL = 120;
+export const MAX_SURVIVAL_STATIC_HAZARDS = 4;
+
+export interface SurvivalSpawnParams {
+  spawnChance: number;
+  maxMeteors: number;
+  metalChance: number;
+  goldChance: number;
+  diamondChance: number;
+  fuelChance: number;
+  energyChance: number;
+  meteorSpeedMultiplier: number;
+}
+
+export function getSurvivalSpawnParams(elapsedTime: number): SurvivalSpawnParams {
+  const safeElapsed = Math.max(0, elapsedTime);
+  const minutes = safeElapsed / 60;
+  const decay = Math.min(8, Math.floor(minutes));
+
+  // Resource probabilities gradually decrease over time down to fair playable floors
+  const metalChance = Math.max(10, 21 - decay * 1.375);
+  const goldChance = Math.max(5, 11 - decay * 0.75);
+  const diamondChance = Math.max(2, 5 - decay * 0.375);
+  const fuelChance = Math.max(4, 7 - decay * 0.35);
+  const energyChance = Math.max(1.5, 3 - decay * 0.18);
+
+  // Moving meteor cap stays steady for the first 5 minutes, then rises gradually
+  const maxMeteors =
+    safeElapsed < 300 ? 8 : 8 + Math.min(6, 1 + Math.floor((safeElapsed - 300) / 60));
+
+  const spawnChance = Math.min(12, Math.round(7 + Math.min(10, minutes) * 0.5));
+  const meteorSpeedMultiplier = 1 + Math.min(0.35, minutes * 0.05);
+
+  return {
+    spawnChance,
+    maxMeteors,
+    metalChance,
+    goldChance,
+    diamondChance,
+    fuelChance,
+    energyChance,
+    meteorSpeedMultiplier,
+  };
+}
+
+export interface BalancedLevelOdds {
+  spawnChance: number;
+  diamondThreshold: number;
+  goldThreshold: number;
+  metalThreshold: number;
+  maxMovingMeteors: number;
+  maxCollectibles: number;
+}
+
+export const BALANCED_LEVEL_ODDS: Partial<Record<GameLevel, BalancedLevelOdds>> = {
+  [GameLevel.ResourceHunt]: {
+    spawnChance: 10,
+    diamondThreshold: 0,
+    goldThreshold: 10,
+    metalThreshold: 32,
+    maxMovingMeteors: 10,
+    maxCollectibles: 4,
+  },
+  [GameLevel.ResourceGoal1]: {
+    spawnChance: 8,
+    diamondThreshold: 0,
+    goldThreshold: 8,
+    metalThreshold: 26,
+    maxMovingMeteors: 10,
+    maxCollectibles: 4,
+  },
+  [GameLevel.InvertedControls]: {
+    spawnChance: 8,
+    diamondThreshold: 0,
+    goldThreshold: 11,
+    metalThreshold: 34,
+    maxMovingMeteors: 8,
+    maxCollectibles: 4,
+  },
+  [GameLevel.StaticHazards]: {
+    spawnChance: 8,
+    diamondThreshold: 0,
+    goldThreshold: 10,
+    metalThreshold: 33,
+    maxMovingMeteors: 7,
+    maxCollectibles: 4,
+  },
+  [GameLevel.ResourceGoal2]: {
+    spawnChance: 8,
+    diamondThreshold: 5,
+    goldThreshold: 16,
+    metalThreshold: 40,
+    maxMovingMeteors: 8,
+    maxCollectibles: 5,
+  },
+  [GameLevel.RichHunt]: {
+    spawnChance: 12,
+    diamondThreshold: 3,
+    goldThreshold: 11,
+    metalThreshold: 27,
+    maxMovingMeteors: 11,
+    maxCollectibles: 5,
+  },
+  [GameLevel.DarkZone]: {
+    spawnChance: 8,
+    diamondThreshold: 4,
+    goldThreshold: 13,
+    metalThreshold: 33,
+    maxMovingMeteors: 8,
+    maxCollectibles: 4,
+  },
+  [GameLevel.StaticInverted]: {
+    spawnChance: 8,
+    diamondThreshold: 4,
+    goldThreshold: 14,
+    metalThreshold: 37,
+    maxMovingMeteors: 7,
+    maxCollectibles: 4,
+  },
+  [GameLevel.DarkStatic]: {
+    spawnChance: 8,
+    diamondThreshold: 4,
+    goldThreshold: 14,
+    metalThreshold: 36,
+    maxMovingMeteors: 6,
+    maxCollectibles: 4,
+  },
+  [GameLevel.DarkInverted]: {
+    spawnChance: 8,
+    diamondThreshold: 4,
+    goldThreshold: 14,
+    metalThreshold: 37,
+    maxMovingMeteors: 6,
+    maxCollectibles: 4,
+  },
+  [GameLevel.RichHuntPlus]: {
+    spawnChance: 12,
+    diamondThreshold: 4,
+    goldThreshold: 14,
+    metalThreshold: 35,
+    maxMovingMeteors: 10,
+    maxCollectibles: 5,
+  },
+  [GameLevel.RichHuntPlusDark]: {
+    spawnChance: 9,
+    diamondThreshold: 4,
+    goldThreshold: 14,
+    metalThreshold: 35,
+    maxMovingMeteors: 7,
+    maxCollectibles: 5,
+  },
+  [GameLevel.RichHuntPlusChaos]: {
+    spawnChance: 14,
+    diamondThreshold: 4,
+    goldThreshold: 13,
+    metalThreshold: 33,
+    maxMovingMeteors: 12,
+    maxCollectibles: 6,
+  },
+};
+
+export function getEffectiveBalancedOdds(
+  level: GameLevel,
+  controlsDamaged: boolean
+): BalancedLevelOdds | undefined {
+  const base = BALANCED_LEVEL_ODDS[level];
+  if (!base) return undefined;
+
+  // Level 9 spawns +10% more meteors once the controls module is restored
+  if (level === GameLevel.StaticInverted && !controlsDamaged) {
+    return {
+      ...base,
+      spawnChance: Math.round(base.spawnChance * 1.1),
+      diamondThreshold: 3,
+      goldThreshold: 12,
+      metalThreshold: 31,
+      maxMovingMeteors: Math.round(base.maxMovingMeteors * 1.1),
+    };
+  }
+
+  return base;
+}
+
 export class LevelLogic {
   private spawnFromEdge(
     width: number,
@@ -76,6 +259,14 @@ export class LevelLogic {
     if (state.lightingDamaged) {
       return { minSpd: 1.0, maxSpd: 2.7, crossRange: 1.5 };
     }
+    if (state.currentLevel === GameLevel.Survival && isMeteor) {
+      const { meteorSpeedMultiplier } = getSurvivalSpawnParams(state.elapsedTime);
+      return {
+        minSpd: 1.1 * meteorSpeedMultiplier,
+        maxSpd: 4.1 * meteorSpeedMultiplier,
+        crossRange: 2.3 * meteorSpeedMultiplier,
+      };
+    }
     return { minSpd: 1.1, maxSpd: 4.1, crossRange: 2.3 };
   }
 
@@ -111,59 +302,42 @@ export class LevelLogic {
   }
 
   generateDebrisForLevel(state: GameState, width: number, height: number): void {
-    switch (state.currentLevel) {
-      case GameLevel.Tutorial:
-        this.generateDebrisForLevel1(state, width, height);
-        break;
-      case GameLevel.ResourceHunt:
-        this.spawnBalancedLevel(state, width, height, 10, 0, 10, 32, 10, 4);
-        break;
-      case GameLevel.ResourceGoal1:
-        this.spawnBalancedLevel(state, width, height, 8, 0, 12, 38, 8, 4);
-        break;
-      case GameLevel.InvertedControls:
-        this.spawnBalancedLevel(state, width, height, 8, 0, 11, 34, 8, 4);
-        break;
-      case GameLevel.StaticHazards:
-        this.spawnBalancedLevel(state, width, height, 8, 0, 10, 33, 7, 4);
-        this.ensureStaticHazards(state, width, height, 10, 13);
-        break;
-      case GameLevel.ResourceGoal2:
-        this.spawnBalancedLevel(state, width, height, 8, 6, 14, 40, 8, 5);
-        this.ensureStaticHazards(state, width, height, 9, 12);
-        break;
-      case GameLevel.RichHunt:
-        this.spawnBalancedLevel(state, width, height, 12, 5, 13, 33, 10, 5);
-        break;
-      case GameLevel.DarkZone:
-        this.spawnBalancedLevel(state, width, height, 8, 5, 14, 36, 7, 4);
-        break;
-      case GameLevel.StaticInverted:
-        this.spawnBalancedLevel(state, width, height, 8, 5, 15, 38, 7, 4);
-        this.ensureStaticHazards(state, width, height, 9, 12);
-        break;
-      case GameLevel.DarkStatic:
-        this.spawnBalancedLevel(state, width, height, 8, 5, 14, 36, 6, 4);
-        this.ensureStaticHazards(state, width, height, 8, 11);
-        break;
-      case GameLevel.DarkInverted:
-        this.spawnBalancedLevel(state, width, height, 8, 5, 15, 38, 6, 4);
-        break;
-      case GameLevel.RichHuntPlus:
-        this.spawnBalancedLevel(state, width, height, 12, 6, 14, 34, 10, 5);
-        break;
-      case GameLevel.RichHuntPlusDark:
-        this.spawnBalancedLevel(state, width, height, 9, 6, 14, 34, 7, 5);
-        break;
-      case GameLevel.RichHuntPlusChaos:
-        this.spawnBalancedLevel(state, width, height, 14, 6, 13, 32, 12, 6);
-        break;
-      case GameLevel.Survival:
-        this.generateDebrisForLevel15(state, width, height);
-        break;
-      default:
-        this.generateDebrisForLevel1(state, width, height);
-        break;
+    if (state.currentLevel === GameLevel.Tutorial) {
+      this.generateDebrisForLevel1(state, width, height);
+      return;
+    }
+    if (state.currentLevel === GameLevel.Survival) {
+      this.generateDebrisForLevel15(state, width, height);
+      return;
+    }
+
+    const odds = getEffectiveBalancedOdds(state.currentLevel, state.controlsDamaged);
+    if (!odds) {
+      this.generateDebrisForLevel1(state, width, height);
+      return;
+    }
+
+    this.spawnBalancedLevel(
+      state,
+      width,
+      height,
+      odds.spawnChance,
+      odds.diamondThreshold,
+      odds.goldThreshold,
+      odds.metalThreshold,
+      odds.maxMovingMeteors,
+      odds.maxCollectibles
+    );
+
+    if (state.currentLevel === GameLevel.StaticHazards) {
+      this.ensureStaticHazards(state, width, height, 10, 13);
+    } else if (
+      state.currentLevel === GameLevel.ResourceGoal2 ||
+      state.currentLevel === GameLevel.StaticInverted
+    ) {
+      this.ensureStaticHazards(state, width, height, 9, 12);
+    } else if (state.currentLevel === GameLevel.DarkStatic) {
+      this.ensureStaticHazards(state, width, height, 8, 11);
     }
   }
 
@@ -304,9 +478,9 @@ export class LevelLogic {
 
     if (randInt(0, 100) < 10) {
       const r = randInt(0, 100);
-      if (r < 16) {
+      if (r < 8) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Diamond, 45, 7);
-      } else if (r < 32) {
+      } else if (r < 23) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Gold, 45, 7);
       } else if (r < 48) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Metal, 45, 7);
@@ -319,13 +493,19 @@ export class LevelLogic {
   }
 
   private generateDebrisForLevel15(state: GameState, width: number, height: number): void {
-    const minutes = state.elapsedTime / 60;
-    const spawnChance = Math.min(12, Math.round(6.5 + minutes * 1.1));
-    const maxMeteors = Math.min(13, 8 + Math.floor(minutes * 0.9));
+    const {
+      spawnChance,
+      maxMeteors,
+      metalChance,
+      goldChance,
+      diamondChance,
+      fuelChance,
+      energyChance,
+    } = getSurvivalSpawnParams(state.elapsedTime);
 
     // Guarantee periodic fuel supply so infinite mode stays playable
     if (
-      state.timeLeft < 26 &&
+      state.timeLeft < 24 &&
       this.countActiveCollectibles(state, DebrisType.Fuel) === 0 &&
       randInt(0, 100) < 8
     ) {
@@ -344,16 +524,22 @@ export class LevelLogic {
     }
 
     if (randInt(0, 100) < spawnChance) {
-      const r = randInt(0, 100);
-      if (r < 19) {
-        this.pushSpawnedDebris(state, width, height, true, DebrisType.Metal, 45, maxMeteors, undefined, 5);
-      } else if (r < 29) {
-        this.pushSpawnedDebris(state, width, height, true, DebrisType.Gold, 45, maxMeteors, undefined, 5);
-      } else if (r < 34) {
+      const r = Math.random() * 100;
+      const diamondEnd = diamondChance;
+      const goldEnd = diamondEnd + goldChance;
+      const metalEnd = goldEnd + metalChance;
+      const fuelEnd = metalEnd + fuelChance;
+      const energyEnd = fuelEnd + energyChance;
+
+      if (r < diamondEnd) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Diamond, 45, maxMeteors, undefined, 5);
-      } else if (r < 41) {
+      } else if (r < goldEnd) {
+        this.pushSpawnedDebris(state, width, height, true, DebrisType.Gold, 45, maxMeteors, undefined, 5);
+      } else if (r < metalEnd) {
+        this.pushSpawnedDebris(state, width, height, true, DebrisType.Metal, 45, maxMeteors, undefined, 5);
+      } else if (r < fuelEnd) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Fuel, 45, maxMeteors, undefined, 5);
-      } else if (r < 44) {
+      } else if (r < energyEnd) {
         this.pushSpawnedDebris(state, width, height, true, DebrisType.Energy, 45, maxMeteors, undefined, 5);
       } else {
         this.pushSpawnedDebris(
@@ -446,6 +632,7 @@ export class LevelLogic {
     state.lightingRepairProgress = 0;
     state.lightingRepairRequired = 0;
     state.survivalNextBreakdownTime = 20;
+    state.survivalNextFreezeTime = SURVIVAL_FREEZE_INTERVAL;
     state.moduleNoticeText = '';
     state.moduleNoticeKind = 'none';
     state.moduleNoticeTimer = 0;
@@ -486,7 +673,7 @@ export class LevelLogic {
         state.timeLeft = 80;
         state.introAlert = 'lighting';
         state.lightingDamaged = true;
-        state.lightingRepairRequired = 4;
+        state.lightingRepairRequired = 10;
         break;
       case GameLevel.StaticInverted:
         state.timeLeft = 110;
@@ -498,15 +685,15 @@ export class LevelLogic {
         state.timeLeft = 95;
         state.introAlert = 'lighting';
         state.lightingDamaged = true;
-        state.lightingRepairRequired = 4;
+        state.lightingRepairRequired = 12;
         break;
       case GameLevel.DarkInverted:
         state.timeLeft = 120;
         state.introAlert = 'both';
         state.lightingDamaged = true;
-        state.lightingRepairRequired = 8;
+        state.lightingRepairRequired = 12;
         state.controlsDamaged = true;
-        state.controlsRepairRequired = 12;
+        state.controlsRepairRequired = 6;
         break;
       case GameLevel.RichHuntPlus:
         state.timeLeft = 120;
@@ -524,6 +711,7 @@ export class LevelLogic {
         state.timeLeft = 60;
         state.usesResourceGoals = false;
         state.survivalNextBreakdownTime = 20;
+        state.survivalNextFreezeTime = SURVIVAL_FREEZE_INTERVAL;
         break;
       default:
         state.timeLeft = 90;
@@ -548,7 +736,7 @@ export class LevelLogic {
       case GameLevel.StaticInverted:
         return 150;
       case GameLevel.DarkStatic:
-        return 180;
+        return 220;
       case GameLevel.DarkInverted:
         return 160;
       case GameLevel.RichHuntPlus:

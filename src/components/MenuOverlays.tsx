@@ -12,7 +12,9 @@ import {
   formatKeyCode,
   getShipSpeed,
   getShipSpritePrefix,
+  getShipUnlockRequirement,
   isLevelUnlocked,
+  isShipUnlocked,
 } from '../game/types';
 
 export interface RunSummary {
@@ -129,10 +131,14 @@ function getShipSpritePath(type: ShipType, color: PlayerColor): string {
   return `/assets/${prefix}_${colorName}.png`;
 }
 
-function formatSurvivalTime(sec: number): string {
-  const mins = Math.floor(sec / 60);
-  const rem = Math.floor(sec % 60);
-  return `${mins.toString().padStart(2, '0')}:${rem.toString().padStart(2, '0')}`;
+function formatRecordTime(sec: number, lang: Language): string {
+  const clamped = Math.max(0, sec);
+  if (clamped >= 60) {
+    const mins = Math.floor(clamped / 60);
+    const rem = Math.floor(clamped % 60);
+    return `${mins}:${rem.toString().padStart(2, '0')}`;
+  }
+  return `${clamped.toFixed(1)}${lang === 'en' ? 's' : 'с'}`;
 }
 
 export function MenuOverlays({
@@ -175,7 +181,6 @@ export function MenuOverlays({
 }: MenuOverlaysProps) {
   const [settingsCategory, setSettingsCategory] = useState<'game' | 'interface'>('game');
   const t = getTranslations(language);
-  const timeSuffix = language === 'en' ? 's' : 'с';
 
   // Tutorial pre-level briefing modals
   if (screen === GameScreen.Playing && tutorialIntroStep !== 'none') {
@@ -447,7 +452,7 @@ export function MenuOverlays({
               <button
                 type="button"
                 onClick={() => onNavigate(GameScreen.Menu)}
-                className="arcade-btn rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 py-2 text-xs font-bold uppercase text-[#e6edf3] hover:border-[#fbbf24] whitespace-nowrap shrink-0 cursor-pointer"
+                className="arcade-btn rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-2 text-xs font-bold uppercase text-black whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.menu}
               </button>
@@ -459,7 +464,7 @@ export function MenuOverlays({
               const isCompleted = progress.completedLevels.includes(lvl);
               const isEndless = lvl === GameLevel.Survival;
               const unlocked = isLevelUnlocked(lvl, progress.completedLevels);
-              const bestScore = progress.bestScores[lvl] ?? 0;
+              const bestTime = isEndless ? progress.bestSurvivalTime : progress.bestTimes[lvl] ?? 0;
 
               return (
                 <button
@@ -477,7 +482,7 @@ export function MenuOverlays({
                             ? 'border-[#2dd4bf]/70 hover:border-[#2dd4bf]'
                             : 'border-[#30363d] hover:border-[#2dd4bf]'
                         }`
-                      : 'border-[#21262d] bg-[#090c10] opacity-50 cursor-not-allowed'
+                      : 'border-[#21262d] bg-[#090c10] cursor-not-allowed'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -489,25 +494,28 @@ export function MenuOverlays({
                           ? isEndless
                             ? 'text-[#2dd4bf] group-hover:text-white'
                             : 'text-white group-hover:text-[#fbbf24]'
-                          : 'text-[#8b949e]'
+                          : 'text-[#6e7681]'
                       }`}
                     >
                       {isEndless ? t.endlessLevel : t.levelPadded(lvl)}
                     </span>
-                    {isCompleted && (
-                      <span className="shrink-0 text-[11px] font-bold uppercase text-[#4ade80]">
-                        {t.cleared}
-                      </span>
-                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#30363d] pt-2.5 text-[11px] uppercase">
-                    <span className={unlocked ? 'text-[#8b949e]' : 'text-[#6e7681]'}>
-                      {!unlocked ? t.locked : isCompleted ? t.completed : t.available}
+                    <span
+                      className={
+                        !unlocked
+                          ? 'font-bold text-[#f43f5e]'
+                          : isCompleted
+                          ? 'font-bold text-[#4ade80]'
+                          : 'text-[#8b949e]'
+                      }
+                    >
+                      {!unlocked ? t.locked : isCompleted ? t.cleared : t.available}
                     </span>
-                    {bestScore > 0 && (
+                    {bestTime > 0 && (
                       <span className="font-mono-num shrink-0 text-[#fbbf24]">
-                        {t.best}: {bestScore}
+                        {t.best}: {formatRecordTime(bestTime, language)}
                       </span>
                     )}
                   </div>
@@ -530,6 +538,12 @@ export function MenuOverlays({
       desc: string;
     }> = [
       {
+        value: ShipType.Harvester,
+        fullName: t.harvesterShip,
+        shortName: t.harvesterShort,
+        desc: t.harvesterDesc,
+      },
+      {
         value: ShipType.Cargo,
         fullName: t.cargoShip,
         shortName: t.cargoShort,
@@ -546,12 +560,6 @@ export function MenuOverlays({
         fullName: t.interceptorShip,
         shortName: t.interceptorShort,
         desc: t.interceptorDesc,
-      },
-      {
-        value: ShipType.Harvester,
-        fullName: t.harvesterShip,
-        shortName: t.harvesterShort,
-        desc: t.harvesterDesc,
       },
     ];
     const activeShip = shipOptions.find((s) => s.value === shipType) ?? shipOptions[0];
@@ -607,32 +615,75 @@ export function MenuOverlays({
               {/* Ship Configuration */}
               <div className="flex flex-col justify-center gap-5 md:col-span-8">
                 <div>
-                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
-                    {t.shipType}
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+                    <span>{t.shipType}</span>
+                    <span className="font-mono-num text-[#fbbf24]">
+                      {t.totalResourcesLabel(progress.totalResourcesCollected)}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {shipOptions.map((s) => (
-                      <button
-                        key={s.value}
-                        type="button"
-                        onClick={() => onChangeShipType(s.value)}
-                        className={`flex items-center gap-3 rounded-[4px] border-2 px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer ${
-                          shipType === s.value
-                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/10 text-white'
-                            : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
-                        }`}
-                      >
-                        <img
-                          src={getShipSpritePath(s.value, playerColor)}
-                          alt={s.fullName}
-                          className="pixel-sprite h-10 w-10 shrink-0 object-contain"
-                        />
-                        <div className="min-w-0">
-                          <div className="font-bold uppercase truncate">{s.shortName}</div>
-                          <div className="mt-0.5 text-[11px] opacity-80 whitespace-nowrap">{s.desc}</div>
-                        </div>
-                      </button>
-                    ))}
+                    {shipOptions.map((s) => {
+                      const req = getShipUnlockRequirement(s.value);
+                      const unlocked = isShipUnlocked(s.value, progress.totalResourcesCollected);
+                      const pct =
+                        req > 0
+                          ? Math.min(100, Math.round((progress.totalResourcesCollected / req) * 100))
+                          : 100;
+
+                      return (
+                        <button
+                          key={s.value}
+                          type="button"
+                          disabled={!unlocked}
+                          aria-disabled={!unlocked}
+                          onClick={() => {
+                            if (unlocked) onChangeShipType(s.value);
+                          }}
+                          className={`flex items-center gap-3 rounded-[4px] border-2 px-3.5 py-2.5 text-left text-xs transition-colors ${
+                            !unlocked
+                              ? 'border-[#21262d] bg-[#090c10] text-[#6e7681] cursor-not-allowed'
+                              : shipType === s.value
+                              ? 'border-[#2dd4bf] bg-[#2dd4bf]/10 text-white cursor-pointer'
+                              : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white cursor-pointer'
+                          }`}
+                        >
+                          <img
+                            src={getShipSpritePath(s.value, playerColor)}
+                            alt={s.fullName}
+                            className={`pixel-sprite h-10 w-10 shrink-0 object-contain ${
+                              unlocked ? '' : 'opacity-40 grayscale'
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold uppercase truncate">{s.shortName}</span>
+                              {!unlocked && (
+                                <span className="shrink-0 text-[10px] font-bold uppercase text-[#f43f5e]">
+                                  {t.locked}
+                                </span>
+                              )}
+                            </div>
+                            {unlocked ? (
+                              <div className="mt-0.5 text-[11px] opacity-80 whitespace-nowrap">
+                                {s.desc}
+                              </div>
+                            ) : (
+                              <div className="mt-1">
+                                <div className="font-mono-num text-[10px] uppercase text-[#fbbf24]">
+                                  {t.shipUnlockProgress(progress.totalResourcesCollected, req)}
+                                </div>
+                                <div className="mt-1 h-1 w-full overflow-hidden bg-[#161b22]">
+                                  <div
+                                    className="h-full bg-[#fbbf24]"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -987,41 +1038,35 @@ export function MenuOverlays({
       ? t.endlessLevel
       : t.levelShort(summary.level);
 
+  const primaryModalBtnClass =
+    'arcade-btn w-full rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-3 text-xs font-bold uppercase text-black cursor-pointer';
+  const secondaryModalBtnClass =
+    'arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#21262d] px-4 py-3 text-xs font-bold uppercase text-[#e6edf3] hover:border-[#2dd4bf] cursor-pointer';
+
   if (screen === GameScreen.Pause) {
     return (
       <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4">
-        <div className="w-full max-w-sm rounded-[4px] border-2 border-[#30363d] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#8b949e]">
-            {levelLabel}
+        <div className="flex min-h-[328px] w-full max-w-sm flex-col rounded-[4px] border-2 border-[#30363d] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
+          <div className="flex flex-1 flex-col items-center justify-center pb-4 text-center">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+              {levelLabel}
+            </div>
+            <h2 className="mt-1 font-display text-3xl uppercase leading-tight text-white">
+              {t.paused}
+            </h2>
           </div>
-          <h2 className="mt-1 font-display text-4xl uppercase text-white">{t.paused}</h2>
 
-          <div className="mt-6 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={onResume}
-              className="arcade-btn w-full rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-3 text-xs font-bold uppercase text-black cursor-pointer"
-            >
+          <div className="flex flex-col gap-3">
+            <button type="button" onClick={onResume} className={primaryModalBtnClass}>
               {t.resume}
             </button>
-            <button
-              type="button"
-              onClick={onRestart}
-              className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#21262d] px-4 py-3 text-xs font-bold uppercase text-white hover:border-[#2dd4bf] cursor-pointer"
-            >
+            <button type="button" onClick={onRestart} className={secondaryModalBtnClass}>
               {t.restart}
             </button>
             <button
               type="button"
-              onClick={() => onNavigate(GameScreen.LevelSelection)}
-              className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 py-3 text-xs font-bold uppercase text-[#8b949e] hover:text-white cursor-pointer"
-            >
-              {t.selectLevel}
-            </button>
-            <button
-              type="button"
               onClick={() => onNavigate(GameScreen.Menu)}
-              className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#090c10] px-4 py-2.5 text-xs font-bold uppercase text-[#8b949e] hover:text-white cursor-pointer"
+              className={secondaryModalBtnClass}
             >
               {t.mainMenu}
             </button>
@@ -1035,12 +1080,14 @@ export function MenuOverlays({
     const hasNext = summary.level < GameLevel.Survival;
     return (
       <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4">
-        <div className="w-full max-w-md rounded-[4px] border-2 border-[#4ade80] bg-[#161b22] p-6 shadow-[8px_8px_0px_#000]">
-          <div className="text-center">
+        <div className="flex min-h-[328px] w-full max-w-sm flex-col rounded-[4px] border-2 border-[#4ade80] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
+          <div className="flex flex-1 flex-col items-center justify-center pb-4 text-center">
             <div className="text-xs font-bold uppercase tracking-wider text-[#4ade80]">
               {levelLabel}
             </div>
-            <h2 className="mt-1 font-display text-4xl uppercase text-white">{t.levelComplete}</h2>
+            <h2 className="mt-1 font-display text-3xl uppercase leading-tight text-white">
+              {t.levelComplete}
+            </h2>
             {summary.isNewRecord && (
               <div className="mt-1.5 text-xs font-bold uppercase text-[#fbbf24]">
                 {t.newRecord}
@@ -1048,39 +1095,22 @@ export function MenuOverlays({
             )}
           </div>
 
-          <div className="mt-6 flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
             {hasNext && (
-              <button
-                type="button"
-                onClick={onNextLevel}
-                className="arcade-btn w-full rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-3 text-xs font-bold uppercase text-black cursor-pointer"
-              >
+              <button type="button" onClick={onNextLevel} className={primaryModalBtnClass}>
                 {t.nextLevel}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onRestart}
-              className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#21262d] px-4 py-3 text-xs font-bold uppercase text-white hover:border-[#2dd4bf] cursor-pointer"
-            >
+            <button type="button" onClick={onRestart} className={secondaryModalBtnClass}>
               {t.playAgain}
             </button>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate(GameScreen.LevelSelection)}
-                className="arcade-btn rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3 py-2.5 text-xs font-bold uppercase text-[#8b949e] hover:text-white cursor-pointer"
-              >
-                {t.selectLevel}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate(GameScreen.Menu)}
-                className="arcade-btn rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3 py-2.5 text-xs font-bold uppercase text-[#8b949e] hover:text-white cursor-pointer"
-              >
-                {t.mainMenu}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate(GameScreen.Menu)}
+              className={secondaryModalBtnClass}
+            >
+              {t.mainMenu}
+            </button>
           </div>
         </div>
       </div>
@@ -1095,17 +1125,14 @@ export function MenuOverlays({
       ? t.failHazard
       : t.failHull;
 
-  const displayScore =
-    summary.level === GameLevel.Survival ? summary.resourceScore : summary.score;
-
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4">
-      <div className="w-full max-w-md rounded-[4px] border-2 border-[#f43f5e] bg-[#161b22] p-6 shadow-[8px_8px_0px_#000]">
-        <div className="text-center">
+      <div className="flex min-h-[328px] w-full max-w-sm flex-col rounded-[4px] border-2 border-[#f43f5e] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
+        <div className="flex flex-1 flex-col items-center justify-center pb-4 text-center">
           <div className="text-xs font-bold uppercase tracking-wider text-[#8b949e]">
             {levelLabel}
           </div>
-          <h2 className="mt-1 font-display text-3xl uppercase text-[#f43f5e] sm:text-4xl">
+          <h2 className="mt-1 font-display text-3xl uppercase leading-tight text-[#f43f5e]">
             {failTitle}
           </h2>
           {summary.isNewRecord && (
@@ -1115,59 +1142,21 @@ export function MenuOverlays({
           )}
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-2 border-y-2 border-[#30363d] bg-[#0d1117] p-3 text-center">
-          <div>
-            <div className="text-[11px] uppercase text-[#8b949e]">{t.score}</div>
-            <div className="mt-0.5 font-mono-num text-xl font-bold text-[#fbbf24]">
-              {displayScore}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] uppercase text-[#8b949e]">{t.resources}</div>
-            <div className="mt-0.5 font-mono-num text-xl font-bold text-white">
-              {summary.totalResourcesCollected}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] uppercase text-[#8b949e]">
-              {summary.level === GameLevel.Survival ? t.time : t.timeLeft}
-            </div>
-            <div className="mt-0.5 font-mono-num text-xl font-bold text-[#2dd4bf]">
-              {summary.level === GameLevel.Survival
-                ? formatSurvivalTime(summary.elapsedTime)
-                : `${summary.timeLeft.toFixed(1)}${timeSuffix}`}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={onRestart}
-            className="arcade-btn w-full rounded-[4px] border-2 border-[#f59e0b] bg-[#fbbf24] px-4 py-3 text-xs font-bold uppercase text-black cursor-pointer"
-          >
+        <div className="flex flex-col gap-3">
+          <button type="button" onClick={onRestart} className={primaryModalBtnClass}>
             {t.tryAgain}
           </button>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onOpenCustomization('settings')}
-              className="arcade-btn rounded-[4px] border-2 border-[#30363d] bg-[#21262d] px-3 py-2.5 text-xs font-bold uppercase text-white hover:border-[#2dd4bf] cursor-pointer"
-            >
-              {t.settings}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate(GameScreen.LevelSelection)}
-              className="arcade-btn rounded-[4px] border-2 border-[#30363d] bg-[#21262d] px-3 py-2.5 text-xs font-bold uppercase text-white hover:border-[#2dd4bf] cursor-pointer"
-            >
-              {t.selectLevel}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onOpenCustomization('settings')}
+            className={secondaryModalBtnClass}
+          >
+            {t.settings}
+          </button>
           <button
             type="button"
             onClick={() => onNavigate(GameScreen.Menu)}
-            className="arcade-btn w-full rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 py-2.5 text-xs font-bold uppercase text-[#8b949e] hover:text-white cursor-pointer"
+            className={secondaryModalBtnClass}
           >
             {t.mainMenu}
           </button>

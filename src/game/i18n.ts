@@ -55,6 +55,8 @@ export interface Translations {
   speedLabel: string;
   shipType: string;
   hullColor: string;
+  totalResourcesLabel: (n: number) => string;
+  shipUnlockProgress: (have: number, need: number) => string;
   colors: Record<PlayerColor, string>;
 
   // Settings
@@ -219,6 +221,8 @@ const RU: Translations = {
   speedLabel: 'СКОРОСТЬ',
   shipType: 'Тип корабля',
   hullColor: 'Цвет обшивки',
+  totalResourcesLabel: (n) => `Собрано ресурсов: ${n}`,
+  shipUnlockProgress: (have, need) => `Открытие: ${have} / ${need} рес.`,
   colors: {
     [PlayerColor.Blue]: 'Синий',
     [PlayerColor.Red]: 'Красный',
@@ -345,10 +349,10 @@ const RU: Translations = {
   nextLevel: 'Следующий уровень',
   playAgain: 'Пройти снова',
   failFuel: 'Топливо закончилось!',
-  failHazard: 'Столкновение с глыбой!',
+  failHazard: 'Корпус поврежден!',
   failHull: 'Корпус разрушен!',
   newSectorRecord: 'Новый рекорд сектора',
-  tryAgain: 'Попробовать снова (R)',
+  tryAgain: 'Попробовать снова',
 
   ftFuel: (sec) => `+${sec}с ТОПЛИВО`,
   ftMaxHp: 'МАКС. HP',
@@ -406,6 +410,8 @@ const EN: Translations = {
   speedLabel: 'SPEED',
   shipType: 'Ship Type',
   hullColor: 'Hull Color',
+  totalResourcesLabel: (n) => `Resources collected: ${n}`,
+  shipUnlockProgress: (have, need) => `Unlock: ${have} / ${need} res.`,
   colors: {
     [PlayerColor.Blue]: 'Blue',
     [PlayerColor.Red]: 'Red',
@@ -532,10 +538,10 @@ const EN: Translations = {
   nextLevel: 'Next Level',
   playAgain: 'Play Again',
   failFuel: 'Out of Fuel!',
-  failHazard: 'Static Asteroid Hit!',
+  failHazard: 'Hull Damaged!',
   failHull: 'Hull Destroyed!',
   newSectorRecord: 'New Sector Record',
-  tryAgain: 'Try Again (R)',
+  tryAgain: 'Try Again',
 
   ftFuel: (sec) => `+${sec}s FUEL`,
   ftMaxHp: 'MAX HP',

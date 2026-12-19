@@ -96,6 +96,7 @@ export interface Debris {
   isCollectible: boolean;
   isActive: boolean;
   isStatic: boolean;
+  isFreezing?: boolean;
   type: DebrisType;
   hitbox: Rect;
   angle: number;
@@ -208,6 +209,7 @@ export interface GameState {
   lightingRepairProgress: number;
   lightingRepairRequired: number;
   survivalNextBreakdownTime: number;
+  survivalNextFreezeTime: number;
   moduleNoticeText: string;
   moduleNoticeKind: 'none' | 'warning' | 'repaired';
   moduleNoticeTimer: number;
@@ -243,6 +245,21 @@ export function isLevelUnlocked(level: GameLevel, completedLevels: GameLevel[]):
   }
   const previousLevel = (level - 1) as GameLevel;
   return completedLevels.includes(previousLevel);
+}
+
+export const SHIP_UNLOCK_REQUIREMENTS: Record<ShipType, number> = {
+  [ShipType.Harvester]: 0,
+  [ShipType.Cargo]: 50,
+  [ShipType.Transport]: 150,
+  [ShipType.Interceptor]: 300,
+};
+
+export function getShipUnlockRequirement(shipType: ShipType): number {
+  return SHIP_UNLOCK_REQUIREMENTS[shipType] ?? 0;
+}
+
+export function isShipUnlocked(shipType: ShipType, totalResourcesCollected: number): boolean {
+  return totalResourcesCollected >= getShipUnlockRequirement(shipType);
 }
 
 export function formatKeyCode(code: string): string {
@@ -326,6 +343,7 @@ export function createDebris(partial: Partial<Debris> & { position: Point }): De
     isCollectible,
     isActive: partial.isActive ?? true,
     isStatic,
+    isFreezing: partial.isFreezing ?? false,
     type: partial.type ?? DebrisType.Standard,
     hitbox: { x: 0, y: 0, width: size, height: size },
     angle: Math.random() * Math.PI * 2,
@@ -433,6 +451,7 @@ export function createInitialGameState(width = 1280, height = 720): GameState {
     lightingRepairProgress: 0,
     lightingRepairRequired: 0,
     survivalNextBreakdownTime: 20,
+    survivalNextFreezeTime: 120,
     moduleNoticeText: '',
     moduleNoticeKind: 'none',
     moduleNoticeTimer: 0,
