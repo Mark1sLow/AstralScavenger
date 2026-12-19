@@ -128,7 +128,7 @@ const ALL_LEVEL_IDS: GameLevel[] = [
 function getShipSpritePath(type: ShipType, color: PlayerColor): string {
   const prefix = getShipSpritePrefix(type);
   const colorName = COLOR_OPTIONS.find((c) => c.value === color)?.key ?? 'blue';
-  return `/assets/${prefix}_${colorName}.png`;
+  return `./assets/${prefix}_${colorName}.png`;
 }
 
 function formatRecordTime(sec: number, lang: Language): string {
@@ -197,7 +197,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] p-3">
                 <img
-                  src="/assets/iron.png"
+                  src="./assets/iron.png"
                   alt={t.metalTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -206,7 +206,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
 
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] p-3">
                 <img
-                  src="/assets/gold.png"
+                  src="./assets/gold.png"
                   alt={t.goldTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -215,7 +215,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
 
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] p-3">
                 <img
-                  src="/assets/diamond.png"
+                  src="./assets/diamond.png"
                   alt={t.diamondTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -224,7 +224,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
 
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] p-3">
                 <img
-                  src="/assets/fuel.png"
+                  src="./assets/fuel.png"
                   alt={t.fuelTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -233,7 +233,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
 
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] p-3">
                 <img
-                  src="/assets/energy.png"
+                  src="./assets/energy.png"
                   alt={t.energyTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -242,7 +242,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
 
               <div className="flex items-center gap-3 rounded-[4px] border-2 border-[#f43f5e]/60 bg-[#0d1117] p-3">
                 <img
-                  src="/assets/meteor.png"
+                  src="./assets/meteor.png"
                   alt={t.meteorTitle}
                   className="pixel-sprite h-9 w-9 shrink-0 object-contain"
                 />
@@ -588,7 +588,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
               <div className="flex flex-col justify-between overflow-hidden rounded-[4px] border-2 border-[#30363d] bg-[#090c10] md:col-span-4">
                 <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-hidden p-6">
                   <img
-                    src={`/assets/${activeBg.file}`}
+                    src={`./assets/${activeBg.file}`}
                     alt={t.backgrounds[activeBg.value]}
                     className="absolute inset-0 h-full w-full object-cover opacity-70"
                   />
@@ -795,7 +795,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                           }`}
                         >
                           <img
-                            src={`/assets/${bg.file}`}
+                            src={`./assets/${bg.file}`}
                             alt={t.backgrounds[bg.value]}
                             className="h-16 w-full object-cover"
                           />

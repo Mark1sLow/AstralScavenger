@@ -211,7 +211,7 @@ export const GameHud = React.memo(function GameHud({ hud, language }: GameHudPro
               <span className="flex items-center gap-3.5">
                 <span className="flex items-center gap-1.5">
                   <img
-                    src="/assets/iron.png"
+                    src="./assets/iron.png"
                     alt={t.resources}
                     className="pixel-sprite h-4 w-4 object-contain"
                   />
@@ -221,7 +221,7 @@ export const GameHud = React.memo(function GameHud({ hud, language }: GameHudPro
                 </span>
                 <span className="flex items-center gap-1.5">
                   <img
-                    src="/assets/gold.png"
+                    src="./assets/gold.png"
                     alt={t.resources}
                     className="pixel-sprite h-4 w-4 object-contain"
                   />
@@ -232,7 +232,7 @@ export const GameHud = React.memo(function GameHud({ hud, language }: GameHudPro
                 {hud.requiredDiamond > 0 && (
                   <span className="flex items-center gap-1.5">
                     <img
-                      src="/assets/diamond.png"
+                      src="./assets/diamond.png"
                       alt={t.resources}
                       className="pixel-sprite h-4 w-4 object-contain"
                     />

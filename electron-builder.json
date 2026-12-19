@@ -1,0 +1,37 @@
+{
+  "appId": "com.astralscavenger.game",
+  "productName": "Astral Scavenger",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "icon": "build/icon.png",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "Astral-Scavenger-${version}-${arch}.${ext}"
+  },
+  "portable": {
+    "artifactName": "Astral-Scavenger-${version}-portable.exe"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Astral Scavenger",
+    "artifactName": "Astral-Scavenger-${version}-setup.exe"
+  }
+}
