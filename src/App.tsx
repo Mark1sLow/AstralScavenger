@@ -694,11 +694,11 @@ export function App() {
           ref={canvasRef}
           width={LOGICAL_WIDTH}
           height={LOGICAL_HEIGHT}
-          className={`aspect-video block max-h-full max-w-full touch-none transition-opacity duration-200 ${
+          className={`absolute inset-0 block h-full w-full touch-none transition-opacity duration-200 ${
             screen === GameScreen.Menu
-              ? 'pointer-events-none absolute inset-0 h-full w-full object-cover opacity-95'
+              ? 'pointer-events-none object-cover opacity-95'
               : isMenuScreen
-              ? 'pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20'
+              ? 'pointer-events-none object-cover opacity-20'
               : 'opacity-100'
           }`}
         />

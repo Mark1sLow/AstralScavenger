@@ -446,10 +446,10 @@ export const MenuOverlays = React.memo(function MenuOverlays({
             aria-labelledby="exit-confirm-title"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           >
-            <div className="flex w-full max-w-sm flex-col rounded-[4px] border-2 border-[#f43f5e] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
+            <div className="flex w-full max-w-sm flex-col rounded-[4px] border-2 border-[#30363d] bg-[#161b22] p-6 text-center shadow-[8px_8px_0px_#000]">
               <h2
                 id="exit-confirm-title"
-                className="font-display text-3xl uppercase leading-tight text-[#f43f5e]"
+                className="font-display text-3xl uppercase leading-tight text-white"
               >
                 {t.exitConfirmTitle}
               </h2>
