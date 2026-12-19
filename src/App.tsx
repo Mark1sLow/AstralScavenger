@@ -52,6 +52,7 @@ export function App() {
   const rebindingRef = useRef<keyof KeyBindings | null>(null);
   rebindingRef.current = rebindingAction;
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [hud, setHud] = useState<HudSnapshot>({
     level: GameLevel.Tutorial,
@@ -544,7 +545,7 @@ export function App() {
     syncStateToReact();
   };
 
-  const updateSavedSettings = (patch: Partial<SavedProgress>) => {
+  const updateSavedSettings = useCallback((patch: Partial<SavedProgress>) => {
     const next = { ...progressRef.current, ...patch };
     saveProgress(next);
     setProgress(next);
@@ -553,7 +554,66 @@ export function App() {
       uiSound: next.uiSound,
       fxSound: next.fxSound,
     });
-  };
+  }, []);
+
+  useEffect(() => {
+    const electronApp = window.electronApp;
+    if (electronApp?.isFullscreen && electronApp?.onFullscreenChange) {
+      let active = true;
+      const shouldRestoreFullscreen = progressRef.current.fullscreen;
+      if (shouldRestoreFullscreen) {
+        electronApp.setFullscreen(true);
+        setIsFullscreen(true);
+      } else {
+        electronApp.isFullscreen().then((fs) => {
+          if (active) setIsFullscreen(Boolean(fs));
+        });
+      }
+      const unsubscribe = electronApp.onFullscreenChange((fs) => {
+        if (!active) return;
+        setIsFullscreen(fs);
+        if (progressRef.current.fullscreen !== fs) {
+          updateSavedSettings({ fullscreen: fs });
+        }
+      });
+      return () => {
+        active = false;
+        unsubscribe();
+      };
+    }
+
+    const syncBrowserFullscreen = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+    };
+    syncBrowserFullscreen();
+    document.addEventListener('fullscreenchange', syncBrowserFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncBrowserFullscreen);
+    };
+  }, [updateSavedSettings]);
+
+  const handleChangeFullscreen = useCallback(
+    (enabled: boolean) => {
+      soundEngine.playClick();
+      updateSavedSettings({ fullscreen: enabled });
+      setIsFullscreen(enabled);
+
+      if (window.electronApp?.setFullscreen) {
+        window.electronApp.setFullscreen(enabled);
+        return;
+      }
+
+      if (enabled) {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      } else if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    },
+    [updateSavedSettings]
+  );
 
   const handleChangeDifficulty = (d: GameDifficulty) => {
     setDifficulty(d);
@@ -734,6 +794,8 @@ export function App() {
           onChangeColor={handleChangeColor}
           onChangeBackground={handleChangeBackground}
           onChangeLanguage={handleChangeLanguage}
+          isFullscreen={isFullscreen}
+          onChangeFullscreen={handleChangeFullscreen}
           onToggleMasterSound={handleToggleMasterSound}
           onToggleUiSound={handleToggleUiSound}
           onToggleFxSound={handleToggleFxSound}

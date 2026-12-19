@@ -62,6 +62,8 @@ interface MenuOverlaysProps {
   onChangeColor: (c: PlayerColor) => void;
   onChangeBackground: (b: BackgroundStyle) => void;
   onChangeLanguage: (lang: Language) => void;
+  isFullscreen: boolean;
+  onChangeFullscreen: (fullscreen: boolean) => void;
   onToggleMasterSound: () => void;
   onToggleUiSound: () => void;
   onToggleFxSound: () => void;
@@ -174,6 +176,8 @@ export const MenuOverlays = React.memo(function MenuOverlays({
   onChangeColor,
   onChangeBackground,
   onChangeLanguage,
+  isFullscreen,
+  onChangeFullscreen,
   onToggleMasterSound,
   onToggleUiSound,
   onToggleFxSound,
@@ -615,10 +619,10 @@ export const MenuOverlays = React.memo(function MenuOverlays({
     const activeShip = shipOptions.find((s) => s.value === shipType) ?? shipOptions[0];
 
     return (
-      <div className="relative z-30 flex h-full w-full flex-col overflow-y-auto p-4 sm:p-5">
-        <div className="mx-auto my-auto w-full max-w-5xl rounded-[4px] border-2 border-[#30363d] bg-[#161b22] p-4 sm:p-5 shadow-[8px_8px_0px_#000]">
+      <div className="relative z-30 flex h-full w-full flex-col overflow-y-auto p-3 sm:p-4">
+        <div className="mx-auto my-auto w-full max-w-5xl rounded-[4px] border-2 border-[#30363d] bg-[#161b22] p-4 shadow-[8px_8px_0px_#000]">
           {/* Header */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#30363d] pb-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#30363d] pb-2.5">
             <h2 className="font-display text-3xl uppercase tracking-tight text-white">
               {customTab === 'settings' ? t.settings : t.hangar}
             </h2>
@@ -770,14 +774,14 @@ export const MenuOverlays = React.memo(function MenuOverlays({
               <div
                 role="tablist"
                 aria-label={t.settings}
-                className="grid grid-cols-2 gap-3 border-b border-[#30363d] pb-3"
+                className="grid grid-cols-2 gap-3 border-b border-[#30363d] pb-2.5"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={settingsCategory === 'game'}
                   onClick={() => setSettingsCategory('game')}
-                  className={`w-full rounded-[4px] border-2 px-6 py-2.5 font-display text-xl uppercase tracking-wide transition-colors cursor-pointer ${
+                  className={`w-full rounded-[4px] border-2 px-6 py-1.5 font-display text-xl uppercase tracking-wide transition-colors cursor-pointer ${
                     settingsCategory === 'game'
                       ? 'border-[#fbbf24] bg-[#fbbf24]/15 text-[#fbbf24]'
                       : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
@@ -790,7 +794,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                   role="tab"
                   aria-selected={settingsCategory === 'interface'}
                   onClick={() => setSettingsCategory('interface')}
-                  className={`w-full rounded-[4px] border-2 px-6 py-2.5 font-display text-xl uppercase tracking-wide transition-colors cursor-pointer ${
+                  className={`w-full rounded-[4px] border-2 px-6 py-1.5 font-display text-xl uppercase tracking-wide transition-colors cursor-pointer ${
                     settingsCategory === 'interface'
                       ? 'border-[#fbbf24] bg-[#fbbf24]/15 text-[#fbbf24]'
                       : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
@@ -854,12 +858,12 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                     </div>
                   </div>
 
-                  <div className="border-t-2 border-[#30363d] pt-4">
-                    <div className="mb-3 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+                  <div className="border-t-2 border-[#30363d] pt-3.5">
+                    <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
                       {t.gameplayOptions}
                     </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4">
                         <div className="text-xs font-bold uppercase text-[#e6edf3]">
                           {t.mouseControlLabel}
                         </div>
@@ -877,7 +881,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                         </button>
                       </div>
 
-                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5">
+                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4">
                         <div className="text-xs font-bold uppercase text-[#e6edf3]">
                           {t.screenShakeLabel}
                         </div>
@@ -895,7 +899,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                         </button>
                       </div>
 
-                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5">
+                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4">
                         <div className="text-xs font-bold uppercase text-[#e6edf3]">
                           {t.particlesLabel}
                         </div>
@@ -916,18 +920,18 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2">
                   {/* Language Selector */}
                   <div>
-                    <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#8b949e]">
                       {t.languageLabel}
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         aria-pressed={language === 'ru'}
                         onClick={() => onChangeLanguage('ru')}
-                        className={`flex h-12 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase transition-colors cursor-pointer ${
+                        className={`flex h-8 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase whitespace-nowrap transition-colors cursor-pointer ${
                           language === 'ru'
                             ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
                             : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
@@ -939,7 +943,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                         type="button"
                         aria-pressed={language === 'en'}
                         onClick={() => onChangeLanguage('en')}
-                        className={`flex h-12 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase transition-colors cursor-pointer ${
+                        className={`flex h-8 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase whitespace-nowrap transition-colors cursor-pointer ${
                           language === 'en'
                             ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
                             : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
@@ -950,13 +954,46 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                     </div>
                   </div>
 
+                  {/* Screen Mode Selector */}
+                  <div>
+                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#8b949e]">
+                      {t.screenModeLabel}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={!isFullscreen}
+                        onClick={() => onChangeFullscreen(false)}
+                        className={`flex h-8 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase whitespace-nowrap transition-colors cursor-pointer ${
+                          !isFullscreen
+                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
+                            : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
+                        }`}
+                      >
+                        {t.windowedMode}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={isFullscreen}
+                        onClick={() => onChangeFullscreen(true)}
+                        className={`flex h-8 w-full items-center justify-center rounded-[4px] border-2 px-4 text-xs font-bold uppercase whitespace-nowrap transition-colors cursor-pointer ${
+                          isFullscreen
+                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
+                            : 'border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-white'
+                        }`}
+                      >
+                        {t.fullscreenMode}
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Audio Settings */}
-                  <div className="border-t-2 border-[#30363d] pt-3">
-                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+                  <div className="border-t-2 border-[#30363d] pt-2">
+                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#8b949e]">
                       {t.audioSettings}
                     </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                      <div className="flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex h-8 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4">
                         <div className="text-xs font-bold uppercase text-[#e6edf3]">
                           {t.soundMaster}
                         </div>
@@ -965,7 +1002,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                           aria-label={`${t.soundMaster}: ${progress.masterSound ? t.on : t.off}`}
                           aria-pressed={progress.masterSound}
                           onClick={onToggleMasterSound}
-                          className={`arcade-btn flex h-8 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-xs font-bold uppercase whitespace-nowrap cursor-pointer ${
+                          className={`arcade-btn flex h-5 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-[11px] leading-none font-bold uppercase whitespace-nowrap cursor-pointer ${
                             progress.masterSound
                               ? 'border-[#2dd4bf] bg-[#21262d] text-[#2dd4bf]'
                               : 'border-[#30363d] bg-[#161b22] text-[#8b949e]'
@@ -976,7 +1013,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                       </div>
 
                       <div
-                        className={`flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5 ${
+                        className={`flex h-8 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 ${
                           progress.masterSound ? '' : 'opacity-55'
                         }`}
                       >
@@ -986,7 +1023,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                           aria-label={`${t.soundUi}: ${progress.uiSound ? t.on : t.off}`}
                           aria-pressed={progress.uiSound}
                           onClick={onToggleUiSound}
-                          className={`arcade-btn flex h-8 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-xs font-bold uppercase whitespace-nowrap cursor-pointer ${
+                          className={`arcade-btn flex h-5 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-[11px] leading-none font-bold uppercase whitespace-nowrap cursor-pointer ${
                             progress.uiSound
                               ? 'border-[#2dd4bf] bg-[#21262d] text-[#2dd4bf]'
                               : 'border-[#30363d] bg-[#161b22] text-[#8b949e]'
@@ -997,7 +1034,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                       </div>
 
                       <div
-                        className={`flex h-12 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3.5 ${
+                        className={`flex h-8 items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 ${
                           progress.masterSound ? '' : 'opacity-55'
                         }`}
                       >
@@ -1007,7 +1044,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                           aria-label={`${t.soundFx}: ${progress.fxSound ? t.on : t.off}`}
                           aria-pressed={progress.fxSound}
                           onClick={onToggleFxSound}
-                          className={`arcade-btn flex h-8 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-xs font-bold uppercase whitespace-nowrap cursor-pointer ${
+                          className={`arcade-btn flex h-5 min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 text-[11px] leading-none font-bold uppercase whitespace-nowrap cursor-pointer ${
                             progress.fxSound
                               ? 'border-[#2dd4bf] bg-[#21262d] text-[#2dd4bf]'
                               : 'border-[#30363d] bg-[#161b22] text-[#8b949e]'
@@ -1020,20 +1057,20 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                   </div>
 
                   {/* Interactive Key Bindings */}
-                  <div className="border-t-2 border-[#30363d] pt-3">
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#8b949e]">
+                  <div className="border-t-2 border-[#30363d] pt-2">
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8b949e]">
                         {t.keyBindingsTitle}
                       </span>
                       <button
                         type="button"
                         onClick={onResetKeyBindings}
-                        className="rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3 py-0.5 text-[11px] font-bold uppercase text-[#8b949e] hover:border-[#fbbf24] hover:text-white cursor-pointer"
+                        className="rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-3 py-0.5 text-[11px] leading-none font-bold uppercase text-[#8b949e] hover:border-[#fbbf24] hover:text-white cursor-pointer"
                       >
                         {t.resetKeysLabel}
                       </button>
                     </div>
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       {(
                         [
                           ['up', t.keyUp],
@@ -1048,7 +1085,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                         return (
                           <div
                             key={action}
-                            className="flex items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4 py-1"
+                            className="flex h-[26px] items-center justify-between gap-3 rounded-[4px] border-2 border-[#30363d] bg-[#0d1117] px-4"
                           >
                             <span className="text-xs font-bold uppercase text-[#e6edf3]">
                               {label}
@@ -1056,7 +1093,7 @@ export const MenuOverlays = React.memo(function MenuOverlays({
                             <button
                               type="button"
                               onClick={() => onStartRebind(action)}
-                              className={`min-w-[68px] rounded-[4px] border-2 px-3 py-0.5 font-mono-num text-[11px] font-bold uppercase whitespace-nowrap cursor-pointer ${
+                              className={`flex h-[18px] min-w-[68px] items-center justify-center rounded-[4px] border-2 px-3 font-mono-num text-[11px] leading-none font-bold uppercase whitespace-nowrap cursor-pointer ${
                                 isListening
                                   ? 'border-[#fbbf24] bg-[#fbbf24]/20 text-[#fbbf24]'
                                   : 'border-[#30363d] bg-[#161b22] text-[#2dd4bf] hover:border-[#2dd4bf]'

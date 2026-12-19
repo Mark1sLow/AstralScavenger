@@ -73,6 +73,9 @@ export interface Translations {
   soundUi: string;
   soundFx: string;
   languageLabel: string;
+  screenModeLabel: string;
+  windowedMode: string;
+  fullscreenMode: string;
   settingsGameTab: string;
   settingsInterfaceTab: string;
   gameplayOptions: string;
@@ -267,6 +270,9 @@ const RU: Translations = {
   soundUi: 'Интерфейс',
   soundFx: 'Анимации',
   languageLabel: 'Язык',
+  screenModeLabel: 'Режим экрана',
+  windowedMode: 'Оконный',
+  fullscreenMode: 'Полноэкранный',
   settingsGameTab: 'Игра',
   settingsInterfaceTab: 'Интерфейс',
   gameplayOptions: 'Параметры игры',
@@ -461,6 +467,9 @@ const EN: Translations = {
   soundUi: 'Interface',
   soundFx: 'Effects',
   languageLabel: 'Language',
+  screenModeLabel: 'Screen Mode',
+  windowedMode: 'Windowed',
+  fullscreenMode: 'Fullscreen',
   settingsGameTab: 'Game',
   settingsInterfaceTab: 'Interface',
   gameplayOptions: 'Gameplay Options',

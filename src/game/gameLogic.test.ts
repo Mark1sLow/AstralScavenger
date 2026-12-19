@@ -50,6 +50,7 @@ function makeProgress(overrides: Partial<SavedProgress> = {}): SavedProgress {
     scanlinesEnabled: true,
     gridEnabled: true,
     floatingTextEnabled: true,
+    fullscreen: false,
     keyBindings: { ...DEFAULT_KEY_BINDINGS },
     ...overrides,
   };

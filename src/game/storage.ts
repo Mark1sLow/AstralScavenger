@@ -35,6 +35,7 @@ export interface SavedProgress {
   scanlinesEnabled: boolean;
   gridEnabled: boolean;
   floatingTextEnabled: boolean;
+  fullscreen: boolean;
   keyBindings: KeyBindings;
 }
 
@@ -61,6 +62,7 @@ const DEFAULT_PROGRESS: SavedProgress = {
   scanlinesEnabled: true,
   gridEnabled: true,
   floatingTextEnabled: true,
+  fullscreen: false,
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
 };
 
@@ -105,6 +107,7 @@ function parsePreferences(parsed: Partial<SavedProgress> & { muted?: boolean }) 
     gridEnabled: typeof parsed.gridEnabled === 'boolean' ? parsed.gridEnabled : true,
     floatingTextEnabled:
       typeof parsed.floatingTextEnabled === 'boolean' ? parsed.floatingTextEnabled : true,
+    fullscreen: typeof parsed.fullscreen === 'boolean' ? parsed.fullscreen : false,
     keyBindings: sanitizeKeyBindings(parsed.keyBindings),
   };
 }
