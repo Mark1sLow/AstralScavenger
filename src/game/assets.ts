@@ -8,6 +8,7 @@ export interface GameAssets {
 
 function loadImage(src: string): HTMLImageElement {
   const img = new Image();
+  img.decoding = 'async';
   img.src = src;
   return img;
 }

@@ -53,7 +53,7 @@ function formatSeconds(sec: number, lang: Language): string {
   return `${clamped.toFixed(1)}${lang === 'en' ? 's' : 'с'}`;
 }
 
-export function GameHud({ hud, language }: GameHudProps) {
+export const GameHud = React.memo(function GameHud({ hud, language }: GameHudProps) {
   if (
     (hud.level === GameLevel.Tutorial && hud.tutorialIntroStep !== 'none') ||
     hud.introAlert !== 'none'
@@ -154,10 +154,10 @@ export function GameHud({ hud, language }: GameHudProps) {
               </div>
               <div className="h-2.5 w-full overflow-hidden border border-[#30363d] bg-[#090c10]">
                 <div
-                  className={`h-full transition-all duration-150 ${
+                  className={`h-full w-full origin-left transition-transform duration-150 ${
                     lowHull ? 'bg-[#f43f5e]' : 'bg-[#2dd4bf]'
                   }`}
-                  style={{ width: `${healthPct}%` }}
+                  style={{ transform: `scaleX(${healthPct / 100})` }}
                 />
               </div>
             </div>
@@ -175,10 +175,10 @@ export function GameHud({ hud, language }: GameHudProps) {
               </div>
               <div className="h-2.5 w-full overflow-hidden border border-[#30363d] bg-[#090c10]">
                 <div
-                  className={`h-full transition-all duration-100 ${
+                  className={`h-full w-full origin-left ${
                     lowFuel ? 'bg-[#f43f5e]' : 'bg-[#fbbf24]'
                   }`}
-                  style={{ width: `${fuelPct}%` }}
+                  style={{ transform: `scaleX(${fuelPct / 100})` }}
                 />
               </div>
             </div>
@@ -276,8 +276,10 @@ export function GameHud({ hud, language }: GameHudProps) {
             <p className="mt-1 text-xs leading-relaxed text-[#8b949e]">{tutorialQuest.desc}</p>
             <div className="mt-2.5 h-2 w-full overflow-hidden border border-[#30363d] bg-[#090c10]">
               <div
-                className="h-full bg-[#2dd4bf] transition-all duration-150"
-                style={{ width: `${Math.min(100, Math.max(0, tutorialQuest.progressPct))}%` }}
+                className="h-full w-full origin-left bg-[#2dd4bf] transition-transform duration-150"
+                style={{
+                  transform: `scaleX(${Math.min(1, Math.max(0, tutorialQuest.progressPct / 100))})`,
+                }}
               />
             </div>
           </div>
@@ -311,13 +313,12 @@ export function GameHud({ hud, language }: GameHudProps) {
                     <div className="mt-0.5 text-[11px] text-[#8b949e]">{t.lightingHint}</div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden border border-[#30363d] bg-[#090c10]">
                       <div
-                        className="h-full bg-[#fbbf24] transition-all duration-150"
+                        className="h-full w-full origin-left bg-[#fbbf24] transition-transform duration-150"
                         style={{
-                          width: `${Math.min(
-                            100,
-                            (hud.lightingRepairProgress / Math.max(1, hud.lightingRepairRequired)) *
-                              100
-                          )}%`,
+                          transform: `scaleX(${Math.min(
+                            1,
+                            hud.lightingRepairProgress / Math.max(1, hud.lightingRepairRequired)
+                          )})`,
                         }}
                       />
                     </div>
@@ -335,13 +336,12 @@ export function GameHud({ hud, language }: GameHudProps) {
                     <div className="mt-0.5 text-[11px] text-[#8b949e]">{t.controlsHint}</div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden border border-[#30363d] bg-[#090c10]">
                       <div
-                        className="h-full bg-[#f43f5e] transition-all duration-150"
+                        className="h-full w-full origin-left bg-[#f43f5e] transition-transform duration-150"
                         style={{
-                          width: `${Math.min(
-                            100,
-                            (hud.controlsRepairProgress / Math.max(1, hud.controlsRepairRequired)) *
-                              100
-                          )}%`,
+                          transform: `scaleX(${Math.min(
+                            1,
+                            hud.controlsRepairProgress / Math.max(1, hud.controlsRepairRequired)
+                          )})`,
                         }}
                       />
                     </div>
@@ -363,4 +363,4 @@ export function GameHud({ hud, language }: GameHudProps) {
       </div>
     </div>
   );
-}
+});

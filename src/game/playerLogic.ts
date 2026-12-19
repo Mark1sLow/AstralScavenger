@@ -20,11 +20,11 @@ export class PlayerLogic {
     const newY = player.position.y + totalDy * player.speed;
 
     if (newX >= 0 && newX <= width - playerSize) {
-      player.position = { x: newX, y: player.position.y };
+      player.position.x = newX;
     }
 
     if (newY >= 0 && newY <= height - playerSize) {
-      player.position = { x: player.position.x, y: newY };
+      player.position.y = newY;
     }
   }
 

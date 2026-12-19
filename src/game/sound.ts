@@ -58,6 +58,10 @@ class SoundEngine {
 
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + 0.055);
   }
@@ -116,6 +120,10 @@ class SoundEngine {
 
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + (fatal ? 0.38 : 0.2));
   }
@@ -162,6 +170,10 @@ class SoundEngine {
 
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(startTime);
     osc.stop(startTime + duration + 0.01);
   }

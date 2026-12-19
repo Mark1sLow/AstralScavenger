@@ -22,11 +22,28 @@ function randInt(minInclusive: number, maxExclusive: number): number {
   return Math.floor(Math.random() * (maxExclusive - minInclusive)) + minInclusive;
 }
 
+const MAX_PARTICLES = 180;
+
+function compactInPlace<T>(items: T[], keep: (item: T) => boolean): void {
+  let write = 0;
+  for (let read = 0; read < items.length; read++) {
+    const item = items[read];
+    if (keep(item)) {
+      if (write !== read) {
+        items[write] = item;
+      }
+      write++;
+    }
+  }
+  items.length = write;
+}
+
 export class GameLogic {
   private readonly levelLogic = new LevelLogic();
   private readonly playerLogic = new PlayerLogic();
   private readonly width: number;
   private readonly height: number;
+  private readonly pickupHitbox = { x: 0, y: 0, width: 0, height: 0 };
   private onRunEnd?: (completed: boolean) => void;
 
   constructor(width: number, height: number, onRunEnd?: (completed: boolean) => void) {
@@ -61,13 +78,13 @@ export class GameLogic {
       p.vy *= 0.96;
       p.life -= dt;
     }
-    state.particles = state.particles.filter((p) => p.life > 0);
+    compactInPlace(state.particles, (p) => p.life > 0);
 
     for (const ft of state.floatingTexts) {
       ft.y += ft.vy;
       ft.life -= dt;
     }
-    state.floatingTexts = state.floatingTexts.filter((ft) => ft.life > 0);
+    compactInPlace(state.floatingTexts, (ft) => ft.life > 0);
 
     if (
       state.currentScreen !== GameScreen.Playing ||
@@ -113,12 +130,14 @@ export class GameLogic {
     }
 
     // Thruster exhaust particles when player is moving
-    if (state.particlesEnabled && state.player.isMoving && Math.random() < 0.75) {
+    if (
+      state.particlesEnabled &&
+      state.player.isMoving &&
+      state.particles.length < MAX_PARTICLES &&
+      Math.random() < 0.75
+    ) {
       const cx = state.player.position.x + state.player.size / 2;
       const cy = state.player.position.y + state.player.size / 2;
-      // Ship sprite points UP at rotation 0, so rear exhaust is along +sin, +cos? Wait:
-      // Rotation in PlayerLogic: Atan2(-dy, -dx) - PI/2. When moving UP (dy=-1, dx=0):
-      // Atan2(1, 0) - PI/2 = 0. Rear is +Y (angle + PI/2).
       const backAngle = state.player.currentRotation + Math.PI / 2;
       const spread = (Math.random() - 0.5) * 0.45;
       const dist = state.player.size * 0.44;
@@ -142,12 +161,11 @@ export class GameLogic {
       if (d.isStatic) continue;
 
       if (d.isFreezing) {
-        d.velocity = {
-          x: d.velocity.x * 0.94,
-          y: d.velocity.y * 0.94,
-        };
-        if (Math.hypot(d.velocity.x, d.velocity.y) < 0.12) {
-          d.velocity = { x: 0, y: 0 };
+        d.velocity.x *= 0.94;
+        d.velocity.y *= 0.94;
+        if (d.velocity.x * d.velocity.x + d.velocity.y * d.velocity.y < 0.0144) {
+          d.velocity.x = 0;
+          d.velocity.y = 0;
           d.isFreezing = false;
           d.isStatic = true;
           d.spinSpeed = (Math.random() - 0.5) * 0.008;
@@ -165,15 +183,13 @@ export class GameLogic {
 
       const nextX = d.position.x + d.velocity.x;
       const nextY = d.position.y + d.velocity.y;
-      d.position = d.isFreezing
-        ? {
-            x: Math.max(24, Math.min(this.width - 24 - d.size, nextX)),
-            y: Math.max(84, Math.min(this.height - 24 - d.size, nextY)),
-          }
-        : {
-            x: nextX,
-            y: nextY,
-          };
+      if (d.isFreezing) {
+        d.position.x = Math.max(24, Math.min(this.width - 24 - d.size, nextX));
+        d.position.y = Math.max(84, Math.min(this.height - 24 - d.size, nextY));
+      } else {
+        d.position.x = nextX;
+        d.position.y = nextY;
+      }
       if (
         d.position.x < -d.size ||
         d.position.x > this.width ||
@@ -183,7 +199,7 @@ export class GameLogic {
         d.isActive = false;
       }
     }
-    state.debris = state.debris.filter((d) => d.isActive);
+    compactInPlace(state.debris, (d) => d.isActive);
 
     updatePlayerHitbox(state.player);
     for (const d of state.debris) {
@@ -272,10 +288,8 @@ export class GameLogic {
       // Gently slow already-flying meteors so player gets immediate reaction time
       for (const d of state.debris) {
         if (d.isActive && !d.isCollectible && !d.isStatic) {
-          d.velocity = {
-            x: d.velocity.x * 0.55,
-            y: d.velocity.y * 0.55,
-          };
+          d.velocity.x *= 0.55;
+          d.velocity.y *= 0.55;
         }
       }
     } else {
@@ -383,8 +397,11 @@ export class GameLogic {
     count = 14
   ): void {
     if (!state.particlesEnabled) return;
-    for (let i = 0; i < count; i++) {
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const available = MAX_PARTICLES - state.particles.length;
+    if (available <= 0) return;
+    const spawnCount = Math.min(count, available);
+    for (let i = 0; i < spawnCount; i++) {
+      const angle = (Math.PI * 2 * i) / spawnCount + (Math.random() - 0.5) * 0.4;
       const speed = 1.4 + Math.random() * 3.8;
       const maxLife = 0.35 + Math.random() * 0.25;
       state.particles.push({
@@ -422,15 +439,14 @@ export class GameLogic {
 
   private checkCollisions(state: GameState): void {
     const playerHitbox = state.player.hitbox;
-    const pickupHitbox =
-      state.selectedShipType === ShipType.Harvester
-        ? {
-            x: playerHitbox.x - 10,
-            y: playerHitbox.y - 10,
-            width: playerHitbox.width + 20,
-            height: playerHitbox.height + 20,
-          }
-        : playerHitbox;
+    let pickupHitbox = playerHitbox;
+    if (state.selectedShipType === ShipType.Harvester) {
+      this.pickupHitbox.x = playerHitbox.x - 10;
+      this.pickupHitbox.y = playerHitbox.y - 10;
+      this.pickupHitbox.width = playerHitbox.width + 20;
+      this.pickupHitbox.height = playerHitbox.height + 20;
+      pickupHitbox = this.pickupHitbox;
+    }
 
     for (const d of state.debris) {
       if (!d.isActive) continue;
@@ -617,10 +633,10 @@ export class GameLogic {
       const newY = state.player.position.y - moveDy * state.player.speed;
 
       if (newX >= 0 && newX <= this.width - state.player.size) {
-        state.player.position = { x: newX, y: state.player.position.y };
+        state.player.position.x = newX;
       }
       if (newY >= 0 && newY <= this.height - state.player.size) {
-        state.player.position = { x: state.player.position.x, y: newY };
+        state.player.position.y = newY;
       }
     } else {
       this.playerLogic.setPlayerDirectionAndMove(
@@ -653,10 +669,8 @@ export class GameLogic {
             }
           )
         ) {
-          state.player.position = {
-            x: randInt(100, this.width - 100),
-            y: randInt(100, this.height - 100),
-          };
+          state.player.position.x = randInt(100, this.width - 100);
+          state.player.position.y = randInt(100, this.height - 100);
           collision = true;
           break;
         }

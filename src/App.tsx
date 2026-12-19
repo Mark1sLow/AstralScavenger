@@ -102,58 +102,103 @@ export function App() {
     isNewRecord: false,
   });
 
-  const syncStateToReact = useCallback(() => {
+  const formatTimeBucket = (sec: number) =>
+    sec >= 60 ? Math.floor(sec) : Math.round(Math.max(0, sec) * 10);
+
+  const syncStateToReact = useCallback((force = false) => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     const s = ctrl.getGameState();
     const lvlLogic = ctrl.getLevelLogic();
 
-    setScreen(s.currentScreen);
+    setScreen((prev) => (prev === s.currentScreen ? prev : s.currentScreen));
 
     const isInverted = s.controlsDamaged;
     const isDark = s.lightingDamaged;
+    const requiredScore = lvlLogic.getRequiredScoreForLevel(s.currentLevel);
+    const maxTime = lvlLogic.getTimeForLevel(s.currentLevel);
 
-    setHud({
-      level: s.currentLevel,
-      score: s.score,
-      resourceScore: s.resourceScore,
-      requiredScore: lvlLogic.getRequiredScoreForLevel(s.currentLevel),
-      usesResourceGoals: s.usesResourceGoals,
-      collectedMetal: s.collectedMetal,
-      requiredMetal: s.requiredMetal,
-      collectedGold: s.collectedGold,
-      requiredGold: s.requiredGold,
-      collectedDiamond: s.collectedDiamond,
-      requiredDiamond: s.requiredDiamond,
-      health: s.player.health,
-      difficulty: s.globalDifficulty,
-      timeLeft: s.timeLeft,
-      maxTime: lvlLogic.getTimeForLevel(s.currentLevel),
-      elapsedTime: s.elapsedTime,
-      isInverted,
-      isDark,
-      tutorialIntroStep: s.tutorialIntroStep,
-      tutorialStage: s.tutorialStage,
-      tutorialMoveProgress: s.tutorialMoveProgress,
-      tutorialStage2Resources: s.tutorialStage2Resources,
-      tutorialStage3Fuel: s.tutorialStage3Fuel,
-      tutorialStage4Diamond: s.tutorialStage4Diamond,
-      introAlert: s.introAlert,
-      controlsDamaged: s.controlsDamaged,
-      lightingDamaged: s.lightingDamaged,
-      controlsRepairProgress: s.controlsRepairProgress,
-      controlsRepairRequired: s.controlsRepairRequired,
-      lightingRepairProgress: s.lightingRepairProgress,
-      lightingRepairRequired: s.lightingRepairRequired,
-      moduleNoticeText: s.moduleNoticeText,
-      moduleNoticeKind: s.moduleNoticeKind,
+    setHud((prev) => {
+      if (
+        !force &&
+        prev.level === s.currentLevel &&
+        prev.score === s.score &&
+        prev.resourceScore === s.resourceScore &&
+        prev.requiredScore === requiredScore &&
+        prev.usesResourceGoals === s.usesResourceGoals &&
+        prev.collectedMetal === s.collectedMetal &&
+        prev.requiredMetal === s.requiredMetal &&
+        prev.collectedGold === s.collectedGold &&
+        prev.requiredGold === s.requiredGold &&
+        prev.collectedDiamond === s.collectedDiamond &&
+        prev.requiredDiamond === s.requiredDiamond &&
+        prev.health === s.player.health &&
+        prev.difficulty === s.globalDifficulty &&
+        formatTimeBucket(prev.timeLeft) === formatTimeBucket(s.timeLeft) &&
+        prev.maxTime === maxTime &&
+        formatTimeBucket(prev.elapsedTime) === formatTimeBucket(s.elapsedTime) &&
+        prev.isInverted === isInverted &&
+        prev.isDark === isDark &&
+        prev.tutorialIntroStep === s.tutorialIntroStep &&
+        prev.tutorialStage === s.tutorialStage &&
+        Math.round(prev.tutorialMoveProgress * 20) === Math.round(s.tutorialMoveProgress * 20) &&
+        prev.tutorialStage2Resources === s.tutorialStage2Resources &&
+        prev.tutorialStage3Fuel === s.tutorialStage3Fuel &&
+        prev.tutorialStage4Diamond === s.tutorialStage4Diamond &&
+        prev.introAlert === s.introAlert &&
+        prev.controlsDamaged === s.controlsDamaged &&
+        prev.lightingDamaged === s.lightingDamaged &&
+        prev.controlsRepairProgress === s.controlsRepairProgress &&
+        prev.controlsRepairRequired === s.controlsRepairRequired &&
+        prev.lightingRepairProgress === s.lightingRepairProgress &&
+        prev.lightingRepairRequired === s.lightingRepairRequired &&
+        prev.moduleNoticeText === s.moduleNoticeText &&
+        prev.moduleNoticeKind === s.moduleNoticeKind
+      ) {
+        return prev;
+      }
+      return {
+        level: s.currentLevel,
+        score: s.score,
+        resourceScore: s.resourceScore,
+        requiredScore,
+        usesResourceGoals: s.usesResourceGoals,
+        collectedMetal: s.collectedMetal,
+        requiredMetal: s.requiredMetal,
+        collectedGold: s.collectedGold,
+        requiredGold: s.requiredGold,
+        collectedDiamond: s.collectedDiamond,
+        requiredDiamond: s.requiredDiamond,
+        health: s.player.health,
+        difficulty: s.globalDifficulty,
+        timeLeft: s.timeLeft,
+        maxTime,
+        elapsedTime: s.elapsedTime,
+        isInverted,
+        isDark,
+        tutorialIntroStep: s.tutorialIntroStep,
+        tutorialStage: s.tutorialStage,
+        tutorialMoveProgress: s.tutorialMoveProgress,
+        tutorialStage2Resources: s.tutorialStage2Resources,
+        tutorialStage3Fuel: s.tutorialStage3Fuel,
+        tutorialStage4Diamond: s.tutorialStage4Diamond,
+        introAlert: s.introAlert,
+        controlsDamaged: s.controlsDamaged,
+        lightingDamaged: s.lightingDamaged,
+        controlsRepairProgress: s.controlsRepairProgress,
+        controlsRepairRequired: s.controlsRepairRequired,
+        lightingRepairProgress: s.lightingRepairProgress,
+        lightingRepairRequired: s.lightingRepairRequired,
+        moduleNoticeText: s.moduleNoticeText,
+        moduleNoticeKind: s.moduleNoticeKind,
+      };
     });
   }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     const assets = createGameAssets();
@@ -213,14 +258,18 @@ export function App() {
     };
 
     let pointerActive = false;
-    let pointerLogical: Point = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
+    const pointerLogical: Point = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
+    let cachedRect: DOMRect | null = canvas.getBoundingClientRect();
 
-    const toLogicalPoint = (clientX: number, clientY: number): Point => {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: ((clientX - rect.left) * LOGICAL_WIDTH) / rect.width,
-        y: ((clientY - rect.top) * LOGICAL_HEIGHT) / rect.height,
-      };
+    const updateCachedRect = () => {
+      cachedRect = canvas.getBoundingClientRect();
+    };
+
+    const updatePointerLogical = (clientX: number, clientY: number): void => {
+      const rect = cachedRect ?? canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      pointerLogical.x = ((clientX - rect.left) * LOGICAL_WIDTH) / rect.width;
+      pointerLogical.y = ((clientY - rect.top) * LOGICAL_HEIGHT) / rect.height;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -285,12 +334,13 @@ export function App() {
         return;
       }
       pointerActive = true;
-      pointerLogical = toLogicalPoint(e.clientX, e.clientY);
+      updateCachedRect();
+      updatePointerLogical(e.clientX, e.clientY);
     };
 
     const onPointerMove = (e: PointerEvent) => {
       if (!pointerActive) return;
-      pointerLogical = toLogicalPoint(e.clientX, e.clientY);
+      updatePointerLogical(e.clientX, e.clientY);
     };
 
     const onPointerUp = () => {
@@ -305,20 +355,39 @@ export function App() {
       pointerActive = false;
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
-    canvas.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
-
     let animationFrameId = 0;
     let lastTime = performance.now();
     let accumulator = 0;
     let hudSyncCounter = 0;
 
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastTime = performance.now();
+        accumulator = 0;
+      } else {
+        onBlur();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', updateCachedRect, { passive: true });
+    window.addEventListener('scroll', updateCachedRect, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
     const loop = (now: number) => {
+      animationFrameId = requestAnimationFrame(loop);
+
+      if (document.hidden) {
+        lastTime = now;
+        return;
+      }
+
       const delta = Math.min(now - lastTime, 100);
       lastTime = now;
       accumulator += delta;
@@ -342,10 +411,11 @@ export function App() {
             const pCenterY = s.player.position.y + s.player.size / 2;
             const diffX = pointerLogical.x - pCenterX;
             const diffY = pointerLogical.y - pCenterY;
-            const dist = Math.hypot(diffX, diffY);
-            if (dist > 14) {
-              dx = diffX / dist;
-              dy = diffY / dist;
+            const distSq = diffX * diffX + diffY * diffY;
+            if (distSq > 196) {
+              const invDist = 1 / Math.sqrt(distSq);
+              dx = diffX * invDist;
+              dy = diffY * invDist;
             }
           }
 
@@ -361,12 +431,15 @@ export function App() {
       hudSyncCounter++;
       if (hudSyncCounter >= 4) {
         hudSyncCounter = 0;
-        if (controller.getGameState().currentScreen === GameScreen.Playing) {
+        const s = controller.getGameState();
+        if (
+          s.currentScreen === GameScreen.Playing &&
+          s.tutorialIntroStep === 'none' &&
+          s.introAlert === 'none'
+        ) {
           syncStateToReact();
         }
       }
-
-      animationFrameId = requestAnimationFrame(loop);
     };
 
     animationFrameId = requestAnimationFrame(loop);
@@ -376,6 +449,9 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', updateCachedRect);
+      window.removeEventListener('scroll', updateCachedRect);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -394,10 +470,11 @@ export function App() {
     syncStateToReact();
   };
 
-  const handleChangeCustomTab = (tab: CustomizationTab) => {
+  const handleChangeCustomTab = useCallback((tab: CustomizationTab) => {
+    setRebindingAction(null);
     soundEngine.playClick();
     setCustomTab(tab);
-  };
+  }, []);
 
   const handleStartLevel = (level: GameLevel) => {
     controllerRef.current?.startLevel(level);
@@ -617,10 +694,7 @@ export function App() {
           summary={summary}
           onNavigate={handleNavigate}
           onOpenCustomization={handleOpenCustomization}
-          onChangeCustomTab={(tab) => {
-            setRebindingAction(null);
-            handleChangeCustomTab(tab);
-          }}
+          onChangeCustomTab={handleChangeCustomTab}
           onStartLevel={handleStartLevel}
           onAdvanceTutorialIntro={handleAdvanceTutorialIntro}
           onDismissIntroAlert={handleDismissIntroAlert}

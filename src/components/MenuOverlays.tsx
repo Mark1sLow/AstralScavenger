@@ -141,7 +141,7 @@ function formatRecordTime(sec: number, lang: Language): string {
   return `${clamped.toFixed(1)}${lang === 'en' ? 's' : 'с'}`;
 }
 
-export function MenuOverlays({
+export const MenuOverlays = React.memo(function MenuOverlays({
   screen,
   customTab,
   tutorialIntroStep,
@@ -1164,4 +1164,4 @@ export function MenuOverlays({
       </div>
     </div>
   );
-}
+});

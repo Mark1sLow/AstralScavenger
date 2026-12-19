@@ -324,12 +324,10 @@ export function createPlayer(): Player {
 export function updatePlayerHitbox(player: Player): void {
   const hitboxSize = Math.trunc(player.size * 0.78);
   const offset = Math.trunc((player.size - hitboxSize) / 2);
-  player.hitbox = {
-    x: player.position.x + offset,
-    y: player.position.y + offset,
-    width: hitboxSize,
-    height: hitboxSize,
-  };
+  player.hitbox.x = player.position.x + offset;
+  player.hitbox.y = player.position.y + offset;
+  player.hitbox.width = hitboxSize;
+  player.hitbox.height = hitboxSize;
 }
 
 export function createDebris(partial: Partial<Debris> & { position: Point }): Debris {
@@ -361,12 +359,10 @@ export function createDebris(partial: Partial<Debris> & { position: Point }): De
 export function updateDebrisHitbox(debris: Debris): void {
   const hitboxSize = Math.trunc(debris.size * 0.78);
   const offset = Math.trunc((debris.size - hitboxSize) / 2);
-  debris.hitbox = {
-    x: debris.position.x + offset,
-    y: debris.position.y + offset,
-    width: hitboxSize,
-    height: hitboxSize,
-  };
+  debris.hitbox.x = debris.position.x + offset;
+  debris.hitbox.y = debris.position.y + offset;
+  debris.hitbox.width = hitboxSize;
+  debris.hitbox.height = hitboxSize;
 }
 
 export function createStarfield(width: number, height: number, count = 90): Star[] {
